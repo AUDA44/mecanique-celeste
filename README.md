@@ -10,6 +10,7 @@ On commence au sol de la Lune, on prend du recul jusqu'au système solaire, puis
 
 ## Ce qu'on peut faire
 
+- **Suivre le ciel en direct.** Le bouton « Direct » passe en temps réel : planètes à leur vraie place, jour et nuit sur la Terre à l'heure exacte, vraie phase de la Lune, lunes de Jupiter au bon endroit.
 - **Zoomer sans limite.** Les surfaces sont calculées au pixel par des shaders. On descend jusqu'au relief de la Lune ou de Mars sans voir de pixel.
 - **Voir la vraie Terre.** Cartes satellite en 8K : océans avec reflet du Soleil, nuages et leur ombre, villes éclairées la nuit, lueur orangée au crépuscule.
 - **Partager un instant précis.** Le bouton « Partager » copie un lien qui rouvre la même vue, à la même date, sous le même angle. Avec le champ date, on peut montrer où était la Terre le jour de sa naissance.
@@ -31,7 +32,9 @@ Pour que tout tienne à l'écran, il a fallu tricher sur certaines échelles. Vo
 
 | Exact | Arrangé pour l'affichage |
 |---|---|
-| Orbites de Kepler (excentricité, inclinaison, périhélie) et positions à la date affichée | Distances compressées (racine carrée de la distance réelle) |
+| Positions des planètes à la date affichée, avec les éléments orbitaux NASA/JPL valables de 1800 à 2050 | Distances compressées (racine carrée de la distance réelle) |
+| Jour et nuit sur la Terre selon l'heure UTC (axe et temps sidéral réels) | Taille des planètes agrandie par rapport aux distances |
+| Position et phase de la Lune (précision ≈ 0,3°), lunes de Jupiter (méthode de Meeus) | Titan placé selon sa période, sans éphéméride |
 | Tailles des planètes entre elles | Soleil réduit, sinon il avalerait Mercure |
 | Périodes de rotation et inclinaison des axes (Vénus à l'envers, Uranus couchée) | Distances des lunes rapprochées |
 | Vitesse du Soleil dans la galaxie (≈ 230 km/s, un tour en ≈ 230 millions d'années) | Système solaire agrandi des millions de fois dans la vue galaxie |
@@ -73,11 +76,13 @@ L'état tient dans l'ancre de l'adresse, par exemple :
 | `c` | caméra : distance, angle vertical, angle horizontal |
 | `s` | position du curseur de vitesse (0 à 100) |
 | `vx` | `1` pour ouvrir la comparaison avec le vortex |
+| `live` | `1` pour démarrer en temps réel |
 | `ch` | `1` pour démarrer en caméra embarquée (vue `gal`) |
 
 ## Sous le capot
 
 - Three.js, rendu WebGL avec tampon de profondeur logarithmique : on passe de la surface d'une lune à 80 000 unités de distance sans artefact.
+- Contrôles automatiques : la hauteur du Soleil à Paris, les éclipses de 1999 et 2000 et l'exemple de Meeus pour les lunes de Jupiter (16 décembre 1992) sont retrouvés à 0,1° près.
 - Shaders procéduraux (bruit simplex, cellules de Worley pour les cratères) dont le niveau de détail suit le zoom.
 - Bloom, tone mapping ACES, résolution qui baisse toute seule si l'appareil peine.
 - Textures 8K sur ordinateur, 4K et 2K sur mobile. Si elles ne chargent pas, la Terre et la Lune repassent en rendu procédural.
