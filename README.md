@@ -12,6 +12,7 @@ On commence au sol de la Lune, on prend du recul jusqu'au système solaire, puis
 
 - **Suivre le ciel en direct.** Le bouton « Direct » passe en temps réel : planètes à leur vraie place, jour et nuit sur la Terre à l'heure exacte, vraie phase de la Lune, lunes de Jupiter au bon endroit.
 - **Zoomer sans limite.** Les surfaces sont calculées au pixel par des shaders. On descend jusqu'au relief de la Lune ou de Mars sans voir de pixel.
+- **Voir les vraies planètes.** Mercure, Vénus, Mars, Jupiter, Saturne et ses anneaux, Uranus et Neptune portent leurs cartes réelles. Le relief de Mars et de Mercure prend la lumière rasante, et en s'approchant de Vénus les nuages s'effacent pour montrer la surface radar.
 - **Voir la vraie Terre.** Cartes satellite en 8K : océans avec reflet du Soleil, nuages et leur ombre, villes éclairées la nuit, lueur orangée au crépuscule.
 - **Partager un instant précis.** Le bouton « Partager » copie un lien qui rouvre la même vue, à la même date, sous le même angle. Avec le champ date, on peut montrer où était la Terre le jour de sa naissance.
 - **Exporter.** Une photo 3840×2160 signée, ou un clip vidéo de 10 secondes, en un clic.
@@ -19,6 +20,8 @@ On commence au sol de la Lune, on prend du recul jusqu'au système solaire, puis
 - **Plonger dans la galaxie.** 220 000 étoiles, une barre centrale, des bras et des bandes de poussière. On touche « Soleil » et on descend jusqu'aux planètes, qui le suivent en hélice.
 - **Plein écran.** Un petit bouton rond, en bas à droite, masque le pupitre (touche `H` au clavier) pour ne garder que le ciel.
 - **Monter à bord.** Avec la « Caméra embarquée », on accompagne le Soleil pendant son tour de galaxie : les planètes au premier plan, le cœur de la Voie lactée en fond, et la caméra qui tourne avec la trajectoire.
+
+![Les planètes avec leurs cartes réelles](docs/planetes.png)
 
 | | |
 |---|---|
@@ -95,11 +98,11 @@ L'état tient dans l'ancre de l'adresse, par exemple :
 - Contrôles automatiques : la hauteur du Soleil à Paris, les éclipses de 1999 et 2000 et l'exemple de Meeus pour les lunes de Jupiter (16 décembre 1992) sont retrouvés à 0,1° près.
 - Shaders procéduraux (bruit simplex, cellules de Worley pour les cratères) dont le niveau de détail suit le zoom.
 - Bloom, tone mapping ACES, résolution qui baisse toute seule si l'appareil peine.
-- Textures 8K sur ordinateur, 4K et 2K sur mobile. Si elles ne chargent pas, la Terre et la Lune repassent en rendu procédural.
+- Textures : Terre en 8K sur ordinateur, autres planètes en 2K au démarrage puis en 4K quand on s'en approche. Si une image ne charge pas, l'astre repasse en rendu procédural.
+- Atmosphères avec lueur de crépuscule (orangée sur Terre, bleue sur Mars comme les vrais couchers martiens) et voile épais sur Vénus et Titan.
 
 ## Idées pour la suite
 
-- Textures réelles pour Mars, Jupiter et Saturne
 - Diffusion atmosphérique physique (ciel bleu, couchers de soleil)
 - Éphémérides JPL pour les dates très anciennes
 - Version intégrable en une ligne (`<iframe>` ou composant web)
@@ -109,5 +112,5 @@ Les contributions sont bienvenues : ouvrez une issue avant un gros changement.
 ## Licences et crédits
 
 - **Code** : MIT, voir [LICENSE](LICENSE).
-- **Textures de la Terre et de la Lune** : [Solar System Scope](https://www.solarsystemscope.com/textures/), sous licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), d'après des données de la NASA. Détails dans [tex/CREDITS.md](tex/CREDITS.md).
+- **Textures des planètes et de la Lune** : [Solar System Scope](https://www.solarsystemscope.com/textures/), sous licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), d'après des données de la NASA. Détails dans [tex/CREDITS.md](tex/CREDITS.md).
 - **Three.js** : licence MIT.

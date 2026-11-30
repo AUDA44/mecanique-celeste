@@ -161,7 +161,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
     </div>
     <div class="sec" data-s="info" hidden>
       <p id="info"></p>
-      <p class="cred">Orbites : éléments NASA/JPL (1800–2050). Textures de la Terre et de la Lune : <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (CC BY 4.0), d’après les données de la NASA.</p>
+      <p class="cred">Orbites : éléments NASA/JPL (1800–2050). Textures des planètes et de la Lune : <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (CC BY 4.0), d’après les données de la NASA.</p>
     </div>
   </div>
   <div class="bar">
@@ -262,6 +262,8 @@ uniform int uType;uniform vec3 uSun;uniform vec3 uCenter;uniform float uR;unifor
 uniform vec3 uC1;uniform vec3 uC2;uniform vec3 uC3;uniform vec3 uC4;uniform vec4 uSpot;uniform vec4 uBand;
 uniform float uBump;uniform float uMaria;uniform vec3 uRingN;uniform float uRing;
 uniform sampler2D uDay;uniform sampler2D uNight;uniform sampler2D uNorm;uniform sampler2D uSC;uniform float uTexW;uniform float uCloudOff;
+uniform float uReveal;uniform float uDrift;uniform vec2 uRingMap;
+float ringShadow(float r){if(uRingMap.y>0.){float f=(r-uRingMap.x)/(uRingMap.y-uRingMap.x);return(f<0.||f>1.)?0.:texture2D(uSC,vec2(f,.5)).a;}return ringD(r);}
 vec3 nmap(vec3 P,vec3 N,vec3 mN,vec2 uv){vec3 q0=dFdx(P),q1=dFdy(P);vec2 st0=dFdx(uv),st1=dFdy(uv);vec3 q1p=cross(q1,N),q0p=cross(N,q0);vec3 T=q1p*st0.x+q0p*st1.x;vec3 B=q1p*st0.y+q0p*st1.y;float det=max(dot(T,T),dot(B,B));float sc=det==0.?0.:inversesqrt(det);return normalize(T*(mN.x*sc)+B*(mN.y*sc)+N*mN.z);}
 float lodFor(float base){float fw=length(fwidth(vObj));return clamp(log2(.5/max(fw*base,1e-7)),1.,11.);}
 float crat(vec3 p){vec3 i=floor(p),f=fract(p);float h=0.;
@@ -318,6 +320,19 @@ void main(){
   c=mix(texture2D(uDay,uv).rgb,textureLod(uDay,uv,2.5).rgb,md*.85)*1.08;
   h=dot(c,vec3(.3,.5,.2))*.25*(1.-md);
   if(md>0.){float cr=craters(p*6.,lodFor(24.)/1.38);h+=cr*md*.6;c*=1.+cr*.4*md;}
+ }else if(uType==12){
+  vec2 uv=eqUV(p);float tpx=length(fwidth(uv))*uTexW;float md=clamp(1.-tpx*1.5,0.,1.);
+  vec3 tx=texture2D(uDay,uv).rgb;vec3 tb=textureLod(uDay,uv,4.).rgb;
+  c=mix(tx,textureLod(uDay,uv,2.).rgb,md*.8);
+  h=(dot(tx,vec3(.3,.5,.2))-dot(tb,vec3(.3,.5,.2)))*1.4*(1.-md);
+  if(md>0.){float cr=craters(p*5.,lodFor(20.)/1.38);h+=(cr*uMaria+fbm(p*300.,clamp(lodFor(300.),1.,7.))*.15)*md;c*=1.+cr*.35*md*uMaria;}
+ }else if(uType==13){
+  vec2 uv=eqUV(p);float tpx=length(fwidth(uv))*uTexW;float md=clamp(1.-tpx*1.5,0.,1.);
+  float ph=uTime*uDrift,f1=fract(ph),f2=fract(ph+.5),A=.012*sin(lat*9.+uSeed),w1=1.-abs(2.*f1-1.);
+  c=texture2D(uDay,uv+vec2(A*f1,0.)).rgb*w1+texture2D(uDay,uv+vec2(A*f2,0.)).rgb*(1.-w1);
+  if(md>0.){float tu=fbm(vec3(p.x*6.,p.y*30.,p.z*6.)+uSeed,clamp(lodFor(30.),1.,7.));c*=1.+tu*.14*md;}
+  if(uReveal>0.){vec3 sf=texture2D(uNight,uv).rgb;c=mix(c,sf*.9,uReveal);}
+  soft=1.-uReveal;
  }else if(uType==4){
   float cr=craters(p,lodFor(4.)/1.38);
   h=fbm(q*1.8,oct)*.6+cr*.8;
@@ -358,7 +373,7 @@ void main(){
  vec3 N0=normalize(vN);vec3 N=N0;if(uType==10)N=nmap(vW,N0,mapN,tuv);if(uBump>0.)N=perturb(vW,N,h*uBump*uR);
  vec3 L=normalize(uSun-vW),V=normalize(cameraPosition-vW);float d0=dot(N0,L);
  float diff=soft>0.?clamp((d0+.1)/1.1,0.,1.):max(dot(N,L),0.)*smoothstep(-.03,.1,d0);
- if(uRing>0.){float dn=dot(L,uRingN);if(abs(dn)>1e-4){float t=dot(uCenter-vW,uRingN)/dn;if(t>0.){vec3 hp=vW+L*t;diff*=1.-ringD(length(hp-uCenter)/uR)*.85;}}}
+ if(uRing>0.){float dn=dot(L,uRingN);if(abs(dn)>1e-4){float t=dot(uCenter-vW,uRingN)/dn;if(t>0.){vec3 hp=vW+L*t;diff*=1.-ringShadow(length(hp-uCenter)/uR)*.85;}}}
  diff*=1.-csh*.5;if(uType==10)c*=mix(vec3(1.,.6,.42),vec3(1.),smoothstep(0.,.3,d0));
  vec3 H=normalize(L+V);float sp=(pow(max(dot(N,H),0.),60.)*.7+pow(max(dot(N,H),0.),10.)*.05)*spec*step(0.,d0);
  vec3 col=c*(diff+.006)+vec3(1.,.93,.8)*sp+em*(1.-smoothstep(-.12,.04,d0));
@@ -385,13 +400,16 @@ void main(){
 }`;
 
 const ATM_F=FHEAD+`
-uniform vec3 uSun;uniform vec3 uAtm;uniform float uInt;uniform float uPow;
+uniform vec3 uSun;uniform vec3 uAtm;uniform vec3 uTw;uniform float uInt;uniform float uPow;uniform float uHaze;
 void main(){
 #include <logdepthbuf_fragment>
  vec3 N=normalize(vN),V=normalize(cameraPosition-vW),L=normalize(uSun-vW);
- float d=max(dot(N,V),0.);float f=pow(1.-d,uPow)*smoothstep(0.,.35,d);
- float lit=smoothstep(-.3,.5,dot(N,L));
- gl_FragColor=vec4(pow(uAtm,vec3(2.2))*f*lit*uInt,1.);
+ float d=max(dot(N,V),0.),mu=dot(N,L);
+ float rim=pow(1.-d,uPow)*smoothstep(0.,.35,d),haze=uHaze*pow(1.-d,1.6);
+ float day=smoothstep(-.2,.5,mu),tw=smoothstep(-.35,-.02,mu)*(1.-smoothstep(-.02,.3,mu));
+ float fwd=pow(max(dot(-V,L),0.),6.)*smoothstep(-.3,.1,mu);
+ vec3 col=pow(uAtm,vec3(2.2))*day+pow(uTw,vec3(2.2))*(tw*1.4+fwd*.8);
+ gl_FragColor=vec4(col*(rim+haze)*uInt,1.);
 }`;
 
 const SUN_F=FHEAD+`
@@ -426,16 +444,18 @@ const RING_F=`
 #include <logdepthbuf_pars_fragment>
 varying vec2 vLoc;varying vec3 vW;
 `+NOISE+`
-uniform vec3 uSun;uniform vec3 uCenter;uniform float uR;uniform float uRp;uniform int uKind;uniform vec3 uN;
+uniform vec3 uSun;uniform vec3 uCenter;uniform float uR;uniform float uRp;uniform int uKind;uniform vec3 uN;uniform sampler2D uRT;uniform vec2 uMap;
 void main(){
 #include <logdepthbuf_fragment>
- float r=length(vLoc)/uRp;float d=uKind==0?ringD(r):uranusD(r);if(d<.01)discard;
+ float r=length(vLoc)/uRp;vec4 rt=vec4(0.);float d;
+ if(uKind==2){float f=(r-uMap.x)/(uMap.y-uMap.x);if(f<0.||f>1.)discard;rt=texture2D(uRT,vec2(f,.5));d=rt.a;}else d=uKind==0?ringD(r):uranusD(r);
+ if(d<.01)discard;
  vec3 L=normalize(uSun-vW),V=normalize(cameraPosition-vW);
  float lum=.3+.7*abs(dot(uN,L));
  vec3 oc=vW-uCenter;float b=dot(oc,L);float c2=dot(oc,oc)-uR*uR;float disc=b*b-c2;
  if(disc>0.&&-b-sqrt(disc)>0.)lum*=.05;
  if(dot(uN,L)*dot(uN,V)<0.)lum*=.3+.5*(1.-d);
- vec3 col=uKind==0?mix(vec3(.78,.70,.56),vec3(.95,.90,.80),hash1(floor(r*300.))*.6+smoothstep(1.5,1.9,r)*.4):vec3(.55,.58,.6);
+ vec3 col=uKind==2?rt.rgb*1.05:uKind==0?mix(vec3(.78,.70,.56),vec3(.95,.90,.80),hash1(floor(r*300.))*.6+smoothstep(1.5,1.9,r)*.4):vec3(.55,.58,.6);
  gl_FragColor=vec4(pow(col*lum,vec3(2.2)),d*.92);
 }`;
 
@@ -533,11 +553,11 @@ const GAL={io:0,europe:1,ganymede:2,callisto:3};
 const PD=[
 {id:'mercure',name:'Mercure',k:[.387,.2408,.2056,7.00,77.46,48.33,252.25],col:'#bfb2a3',R:.345,rot:1407.6,tilt:.03,type:1,C1:'#8c857b',C2:'#66615a',C3:'#4f4b46',maria:.3,bump:.025,seed:3.1,
  f:['4 879 km','58,6 jours','88 jours','−180 à 430 °C'],note:'La planète la plus proche du Soleil, criblée de cratères et sans atmosphère.'},
-{id:'venus',name:'Vénus',k:[.723,.6152,.0068,3.39,131.60,76.68,181.98],col:'#ecd09a',R:.855,rot:5832.5,tilt:177.4,type:2,C1:'#efdcae',C2:'#c9a56a',seed:7.3,atm:['#ffd9a0',1.1,3],
- f:['12 104 km','243 jours (rétrograde)','225 jours','465 °C'],note:'Couverte de nuages d’acide sulfurique, elle tourne à l’envers et très lentement.'},
-{id:'terre',name:'Terre',k:[1,1,.0167,0,102.94,0,100.46],col:'#5aa6ec',R:.9,rot:23.934,tilt:23.44,type:3,bump:.007,seed:1.7,atm:['#5d9bff',1.5,3],clouds:true,
+{id:'venus',name:'Vénus',k:[.723,.6152,.0068,3.39,131.60,76.68,181.98],col:'#ecd09a',R:.855,rot:5832.5,tilt:177.4,type:2,C1:'#efdcae',C2:'#c9a56a',seed:7.3,atm:['#ffe2b0',1.15,2.2,'#ff9a4d',.55,1.05],
+ f:['12 104 km','243 jours (rétrograde)','225 jours','465 °C'],note:'Couverte de nuages d’acide sulfurique, elle tourne à l’envers et très lentement. Approchez-vous : les nuages s’effacent et la surface radar apparaît.'},
+{id:'terre',name:'Terre',k:[1,1,.0167,0,102.94,0,100.46],col:'#5aa6ec',R:.9,rot:23.934,tilt:23.44,type:3,bump:.007,seed:1.7,atm:['#5d9bff',1.45,3,'#ff8a4d',.22,1.035],clouds:true,
  f:['12 742 km','23 h 56 min','365,25 jours','15 °C'],note:'Cartes satellite réelles (NASA, via Solar System Scope). Un détail procédural prend le relais au zoom extrême.'},
-{id:'mars',name:'Mars',k:[1.524,1.8809,.0934,1.85,336.04,49.56,355.45],col:'#e0703f',R:.48,rot:24.623,tilt:25.19,type:4,bump:.02,seed:5.9,atm:['#ffa07a',.5,4],
+{id:'mars',name:'Mars',k:[1.524,1.8809,.0934,1.85,336.04,49.56,355.45],col:'#e0703f',R:.48,rot:24.623,tilt:25.19,type:4,bump:.02,seed:5.9,atm:['#f0b48a',.75,2.5,'#6f9bff',.35,1.03],
  f:['6 779 km','24 h 37 min','687 jours','−63 °C'],note:'Oxydes de fer en surface, calottes de glace aux pôles.'},
 {id:'jupiter',name:'Jupiter',k:[5.203,11.862,.0489,1.30,14.75,100.46,34.40],col:'#dcb48b',R:10,rot:9.925,tilt:3.13,type:5,C1:'#cdb394',C2:'#9e7354',C3:'#e6d8c3',C4:'#c0583a',band:[22,1,1.4,1],spot:[-22,30,.09,1],seed:2.2,atm:['#e6cfa6',.4,4],
  f:['139 820 km','9 h 56 min','11,9 ans','−110 °C'],note:'Sa Grande Tache rouge est une tempête plus large que la Terre.'},
@@ -554,7 +574,7 @@ const MD=[
 {id:'europe',name:'Europe',parent:'jupiter',R:.22,d:19,P:3.551,type:7,eq:true,seed:2.9,bump:.01,f:['3 122 km','3,6 jours','3,6 jours autour de Jupiter','−160 °C'],note:'Un océan liquide se cache sous sa croûte de glace striée.'},
 {id:'ganymede',name:'Ganymède',parent:'jupiter',R:.37,d:24,P:7.155,type:8,eq:true,seed:4.6,bump:.02,f:['5 268 km','7,2 jours','7,2 jours autour de Jupiter','−160 °C'],note:'La plus grande lune du système solaire, plus large que Mercure.'},
 {id:'callisto',name:'Callisto',parent:'jupiter',R:.34,d:31,P:16.69,type:1,C1:'#5d5246',C2:'#433a31',C3:'#7a7065',maria:.25,bump:.03,eq:true,seed:6.1,f:['4 821 km','16,7 jours','16,7 jours autour de Jupiter','−140 °C'],note:'L’une des surfaces les plus cratérisées connues.'},
-{id:'titan',name:'Titan',parent:'saturne',R:.36,d:22,P:15.95,type:9,eq:true,seed:3.8,atm:['#ffa64d',1.4,2],f:['5 150 km','15,9 jours','15,9 jours autour de Saturne','−179 °C'],note:'Une atmosphère épaisse et des lacs de méthane liquide.'}];
+{id:'titan',name:'Titan',parent:'saturne',R:.36,d:22,P:15.95,type:9,eq:true,seed:3.8,atm:['#ffa64d',1.3,2,'#ff7a2a',.6,1.06],f:['5 150 km','15,9 jours','15,9 jours autour de Saturne','−179 °C'],note:'Une atmosphère épaisse et des lacs de méthane liquide.'}];
 const SUNF={f:['1 392 700 km','25,4 jours (équateur)','230 Ma (tour de galaxie)','5 500 °C'],note:'Réduit ici pour laisser de la place aux planètes : le vrai Soleil est 109 fois plus large que la Terre.'};
 
 /* ================= Construction ================= */
@@ -566,9 +586,9 @@ function planetMat(d){return new THREE.ShaderMaterial({vertexShader:VERT,fragmen
  uType:{value:d.type},uSun:{value:uSun},uCenter:{value:new THREE.Vector3()},uR:{value:1},uTime:{value:0},uSeed:{value:d.seed||0},
  uC1:{value:v3(d.C1||'#888888')},uC2:{value:v3(d.C2||'#666666')},uC3:{value:v3(d.C3||'#aaaaaa')},uC4:{value:v3(d.C4||'#aa4433')},
  uSpot:{value:d.spot?new THREE.Vector4(d.spot[0]*D,d.spot[1]*D,d.spot[2],d.spot[3]):new THREE.Vector4(.3,.5,.1,0)},uBand:{value:new THREE.Vector4(...(d.band||[0,0,0,0]))},
- uBump:{value:d.bump||0},uMaria:{value:d.maria||0},uRingN:{value:new THREE.Vector3(0,1,0)},uRing:{value:d.ring===0?1:0},uDay:{value:blankT},uNight:{value:blankT},uNorm:{value:blankT},uSC:{value:blankT},uTexW:{value:1},uCloudOff:{value:0}}});}
+ uBump:{value:d.bump||0},uMaria:{value:d.maria||0},uRingN:{value:new THREE.Vector3(0,1,0)},uRing:{value:d.ring===0?1:0},uDay:{value:blankT},uNight:{value:blankT},uNorm:{value:blankT},uSC:{value:blankT},uTexW:{value:1},uCloudOff:{value:0},uReveal:{value:0},uDrift:{value:0},uRingMap:{value:new THREE.Vector2(0,0)}}});}
 function atmMesh(a,R){const m=new THREE.Mesh(geoMid,new THREE.ShaderMaterial({vertexShader:VERT,fragmentShader:ATM_F,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
- uniforms:{uSun:{value:uSun},uAtm:{value:v3(a[0])},uInt:{value:a[1]},uPow:{value:a[2]}}}));m.scale.setScalar(R*1.035);return m;}
+ uniforms:{uSun:{value:uSun},uAtm:{value:v3(a[0])},uTw:{value:v3(a[3]||a[0])},uInt:{value:a[1]},uPow:{value:a[2]},uHaze:{value:a[4]||0}}}));m.scale.setScalar(R*(a[5]||1.035));m.userData.int=a[1];return m;}
 function glowTex(stops){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),gr=g.createRadialGradient(128,128,0,128,128,128);
  stops.forEach(s=>gr.addColorStop(s[0],s[1]));g.fillStyle=gr;g.fillRect(0,0,256,256);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
 
@@ -586,12 +606,12 @@ PD.forEach(d=>{
  b.pivot=new THREE.Group();system.add(b.pivot);
  b.tilt=new THREE.Group();if(d.id==='terre')b.tilt.rotation.x=-d.tilt*D;else b.tilt.rotation.z=d.tilt*D;b.pivot.add(b.tilt);
  b.mat=planetMat(d);b.mesh=new THREE.Mesh(geoHi,b.mat);b.mesh.scale.setScalar(d.R);b.tilt.add(b.mesh);
- if(d.atm)b.tilt.add(atmMesh(d.atm,d.R));
+ if(d.atm){b.atmMesh=atmMesh(d.atm,d.R);b.tilt.add(b.atmMesh);}
  if(d.clouds){b.cloudMat=new THREE.ShaderMaterial({vertexShader:VERT,fragmentShader:CLOUD_F,transparent:true,depthWrite:false,uniforms:{uSun:{value:uSun},uTime:{value:0},uSC:{value:blankT},uTexC:{value:0},uCloudOff:{value:0},uTexW:{value:1}}});
   b.clouds=new THREE.Mesh(geoHi,b.cloudMat);b.clouds.scale.setScalar(d.R*1.008);b.tilt.add(b.clouds);}
- if(d.ring!==undefined){const g=d.ring===0?new THREE.RingGeometry(d.R*1.24,d.R*2.27,384,8):new THREE.RingGeometry(d.R*1.6,d.R*2.05,384,4);
+ if(d.ring!==undefined){const g=d.ring===0?new THREE.RingGeometry(d.R*1.24,d.R*2.33,384,8):new THREE.RingGeometry(d.R*1.6,d.R*2.05,384,4);
   b.ringMat=new THREE.ShaderMaterial({vertexShader:RING_V,fragmentShader:RING_F,transparent:true,depthWrite:false,side:THREE.DoubleSide,
-   uniforms:{uSun:{value:uSun},uCenter:{value:new THREE.Vector3()},uR:{value:1},uRp:{value:d.R},uKind:{value:d.ring},uN:{value:new THREE.Vector3()}}});
+   uniforms:{uSun:{value:uSun},uCenter:{value:new THREE.Vector3()},uR:{value:1},uRp:{value:d.R},uKind:{value:d.ring},uRT:{value:blankT},uMap:{value:new THREE.Vector2(1.25,2.33)},uN:{value:new THREE.Vector3()}}});
   b.ring=new THREE.Mesh(g,b.ringMat);b.ring.rotation.x=-Math.PI/2;b.tilt.add(b.ring);}
  const pts=[];for(let k=0;k<=360;k++){const p=eclE(b.o,k/360*TAU);pts.push(new THREE.Vector3(p[0],p[1],p[2]));}
  b.orbit=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:d.col,transparent:true,opacity:.3,depthWrite:false}));system.add(b.orbit);
@@ -612,7 +632,19 @@ MD.forEach(d=>{
  Promise.all([load(hi?'tex/earth_day_8k.jpg':'tex/earth_day_4k.jpg'),load(hi?'tex/earth_night_4k.jpg':'tex/earth_night_2k.jpg'),load(hi?'tex/earth_normal_4k.jpg':'tex/earth_normal_2k.jpg'),load(hi?'tex/earth_specclouds_4k.jpg':'tex/earth_specclouds_2k.jpg')])
  .then(([d,n,no,sc])=>{const u=E.mat.uniforms;u.uDay.value=d;u.uNight.value=n;u.uNorm.value=no;u.uSC.value=sc;u.uTexW.value=d.image.width;u.uType.value=10;u.uBump.value=.004;
   const cu=E.cloudMat.uniforms;cu.uSC.value=sc;cu.uTexW.value=sc.image.width;cu.uTexC.value=1;texReady.earth=true;}).catch(()=>{});
- load(hi?'tex/moon_4k.jpg':'tex/moon_2k.jpg').then(t=>{const u=M.mat.uniforms;u.uDay.value=t;u.uTexW.value=t.image.width;u.uType.value=11;u.uBump.value=.03;texReady.moon=true;}).catch(()=>{});}
+ load(hi?'tex/moon_4k.jpg':'tex/moon_2k.jpg').then(t=>{const u=M.mat.uniforms;u.uDay.value=t;u.uTexW.value=t.image.width;u.uType.value=11;u.uBump.value=.03;texReady.moon=true;}).catch(()=>{});
+ // Autres planètes : version 2K au démarrage, 4K quand on s'approche (ordinateur)
+ const PT={mercure:{t:12,f:'mercury',cr:1,bp:.01},venus:{t:13,f:'venus_atmosphere',surf:'venus_surface',dr:.02},mars:{t:12,f:'mars',cr:.35,bp:.022},
+  jupiter:{t:13,f:'jupiter',dr:.05},saturne:{t:13,f:'saturn',dr:.03,ring:1},uranus:{t:13,f:'uranus',only2k:1},neptune:{t:13,f:'neptune',dr:.04,only2k:1}};
+ function planetTex(id,res){const c=PT[id],b=byId[id],u=b.mat.uniforms;if(!c||b.texRes===res||b.texBusy)return;b.texBusy=true;
+  const L2=[load('tex/'+c.f+'_'+res+'.jpg')];if(c.surf)L2.push(load('tex/'+c.surf+'_'+res+'.jpg'));if(c.ring)L2.push(load('tex/saturn_ring_'+res+'.png'));
+  Promise.all(L2).then(t=>{u.uDay.value=t[0];u.uTexW.value=t[0].image.width;let k=1;if(c.surf)u.uNight.value=t[k++];
+   if(c.ring){const rt=t[k++];rt.wrapS=THREE.ClampToEdgeWrapping;u.uSC.value=rt;u.uRingMap.value.set(1.25,2.33);const ru=b.ringMat.uniforms;ru.uRT.value=rt;ru.uKind.value=2;}
+   u.uType.value=c.t;u.uDrift.value=c.dr||0;if(c.t===12){u.uMaria.value=c.cr;u.uBump.value=c.bp;}else u.uBump.value=0;
+   b.texRes=res;b.texBusy=false;}).catch(()=>{b.texBusy=false;});}
+ Object.keys(PT).forEach((id,i)=>setTimeout(()=>planetTex(id,'2k'),400+i*250));
+ window.__planetTex=(id)=>{if(hi&&PT[id]&&!PT[id].only2k)planetTex(id,'4k');};
+}
 
 // Fond étoilé avec bande de la Voie lactée
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -737,7 +769,7 @@ function setMode(m){mode=m;document.querySelectorAll('.tabs button').forEach(b=>
 const wp=new THREE.Vector3(),tmp=new THREE.Vector3(),tmp2=new THREE.Vector3();
 function worldR(b){return b.R*system.scale.x;}
 function select(id){
- const b=id?byId[id]:null;focus=b;chase=false;$('#chase').classList.remove('on');
+ const b=id?byId[id]:null;focus=b;if(b&&window.__planetTex)window.__planetTex(b.id);chase=false;$('#chase').classList.remove('on');
  bodies.forEach(x=>x.chip.classList.toggle('sel',x===b));chipAll.classList.toggle('sel',!b);
  let target,dist;
  if(!b){if(mode==='gal'){target=new THREE.Vector3();dist=new THREE.Vector3(...VIEW.gal.pos).length();}else{target=sunMesh.getWorldPosition(new THREE.Vector3());dist=new THREE.Vector3(...VIEW[mode].pos).length();}
@@ -919,6 +951,8 @@ function updateGalaxy(){galMat.uniforms.uPhi.value=-OMP*tg;if(chase){gBasis();co
  galTrail.geometry.attributes.position.needsUpdate=true;}
 function updateUniforms(){
  sunMesh.getWorldPosition(uSun);sunMat.uniforms.uClock.value=performance.now()/1000;
+ {const v=byId.venus;if(v.mat.uniforms.uNight.value!==blankT){const k=camera.position.distanceTo(v.mesh.getWorldPosition(tmp))/worldR(v);
+  const rv=clamp((2-k)/.7,0,1);v.mat.uniforms.uReveal.value=rv;if(v.atmMesh)v.atmMesh.material.uniforms.uInt.value=v.atmMesh.userData.int*(1-.85*rv);}}
  bodies.forEach(b=>{if(!b.mat)return;b.mesh.getWorldPosition(b.mat.uniforms.uCenter.value);b.mat.uniforms.uR.value=worldR(b);
   if(b.ring){const n=b.ringMat.uniforms.uN.value.set(0,0,1).transformDirection(b.ring.matrixWorld);b.mat.uniforms.uRingN.value.copy(n);
    b.ringMat.uniforms.uCenter.value.copy(b.mat.uniforms.uCenter.value);b.ringMat.uniforms.uR.value=worldR(b);}});}
