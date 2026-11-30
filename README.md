@@ -44,7 +44,17 @@ La Voie lactée est un modèle procédural (barre, quatre bras, poussière), pas
 
 ## Lancer en local
 
-Les textures se chargent par HTTP : un double-clic sur `index.html` ne suffit pas, il faut un petit serveur.
+Les textures se chargent par HTTP : un double-clic sur `index.html` ne suffit pas. Le plus simple est d'utiliser le lanceur de votre système, qui démarre un petit serveur et ouvre la page tout seul :
+
+| Système | Lanceur | Remarque |
+|---|---|---|
+| Windows | `Lancer-Windows.bat` | Utilise Python s'il est installé, sinon un serveur PowerShell intégré à Windows (`outils/serveur.ps1`). |
+| macOS | `Lancer-Mac.command` | La première fois, macOS peut le bloquer : clic droit → Ouvrir. Nécessite Python 3. |
+| Linux | `lancer-linux.sh` | Nécessite Python 3. |
+
+Gardez la fenêtre du lanceur ouverte pendant l'utilisation : la fermer arrête le serveur. La page s'ouvre sur http://localhost:8000.
+
+En ligne de commande :
 
 ```bash
 git clone https://github.com/AUDA44/mecanique-celeste.git
@@ -53,7 +63,7 @@ python3 -m http.server 8000
 # puis ouvrir http://localhost:8000
 ```
 
-`npx serve` fonctionne aussi. Il n'y a ni build ni dépendance à installer : Three.js 0.160 est chargé depuis jsDelivr.
+`npx serve` fonctionne aussi. Il n'y a ni build ni dépendance à installer : Three.js 0.160 est chargé depuis jsDelivr, une connexion internet est donc nécessaire.
 
 ## Publier sur GitHub Pages
 
