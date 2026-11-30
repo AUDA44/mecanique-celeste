@@ -1,0 +1,98 @@
+# Mécanique céleste
+
+On commence au sol de la Lune, on prend du recul jusqu'au système solaire, puis on sort de la Voie lactée pour voir le Soleil faire son tour de galaxie. Tout ça dans un navigateur, sans installation, dans un seul fichier HTML.
+
+![Démo : le faux « vortex » viral comparé à la vraie hélice, puis Saturne en gros plan](docs/demo.gif)
+
+**[Ouvrir la démo](https://AUDA44.github.io/mecanique-celeste/)**
+
+*English: a single-file WebGL planetarium (Three.js). It goes from the surface of the Moon to the whole Milky Way, with Kepler orbits, real Earth and Moon textures, shareable links, 4K export, and a side-by-side debunk of the viral "solar system vortex" video.*
+
+## Ce qu'on peut faire
+
+- **Zoomer sans limite.** Les surfaces sont calculées au pixel par des shaders. On descend jusqu'au relief de la Lune ou de Mars sans voir de pixel.
+- **Voir la vraie Terre.** Cartes satellite en 8K : océans avec reflet du Soleil, nuages et leur ombre, villes éclairées la nuit, lueur orangée au crépuscule.
+- **Partager un instant précis.** Le bouton « Partager » copie un lien qui rouvre la même vue, à la même date, sous le même angle. Avec le champ date, on peut montrer où était la Terre le jour de sa naissance.
+- **Exporter.** Une photo 3840×2160 signée, ou un clip vidéo de 10 secondes, en un clic.
+- **Démonter le « vortex ».** Une vidéo virale montre les planètes traîner derrière le Soleil comme une comète. Le bouton « Comparer au vortex » affiche cette version à côté de la vraie : une hélice, avec des orbites inclinées d'environ 60° sur la trajectoire du Soleil.
+- **Plonger dans la galaxie.** 220 000 étoiles, une barre centrale, des bras et des bandes de poussière. On touche « Soleil » et on descend jusqu'aux planètes, qui le suivent en hélice.
+- **Plein écran.** Un petit bouton rond, en bas à droite, masque le pupitre (touche `H` au clavier) pour ne garder que le ciel.
+- **Monter à bord.** Avec la « Caméra embarquée », on accompagne le Soleil pendant son tour de galaxie : les planètes au premier plan, le cœur de la Voie lactée en fond, et la caméra qui tourne avec la trajectoire.
+
+| | |
+|---|---|
+| ![La Terre et ses nuages](docs/terre.png) | ![Saturne et ses anneaux](docs/saturne.png) |
+| ![Gros plan sur les cratères de la Lune](docs/lune-gros-plan.png) | ![La Voie lactée vue de haut](docs/voie-lactee.png) |
+| ![Les planètes suivent le Soleil dans la galaxie](docs/plongee-galactique.png) | ![Le vortex viral comparé à la vraie hélice](docs/vortex-vs-helice.png) |
+
+## Ce qui est exact, et ce qui ne l'est pas
+
+Pour que tout tienne à l'écran, il a fallu tricher sur certaines échelles. Voici lesquelles.
+
+| Exact | Arrangé pour l'affichage |
+|---|---|
+| Orbites de Kepler (excentricité, inclinaison, périhélie) et positions à la date affichée | Distances compressées (racine carrée de la distance réelle) |
+| Tailles des planètes entre elles | Soleil réduit, sinon il avalerait Mercure |
+| Périodes de rotation et inclinaison des axes (Vénus à l'envers, Uranus couchée) | Distances des lunes rapprochées |
+| Vitesse du Soleil dans la galaxie (≈ 230 km/s, un tour en ≈ 230 millions d'années) | Système solaire agrandi des millions de fois dans la vue galaxie |
+| Plan des orbites incliné d'environ 60° sur le plan galactique | Oscillation verticale du Soleil exagérée ×10 |
+
+La Voie lactée est un modèle procédural (barre, quatre bras, poussière), pas un catalogue d'étoiles réel.
+
+## Lancer en local
+
+Les textures se chargent par HTTP : un double-clic sur `index.html` ne suffit pas, il faut un petit serveur.
+
+```bash
+git clone https://github.com/AUDA44/mecanique-celeste.git
+cd mecanique-celeste
+python3 -m http.server 8000
+# puis ouvrir http://localhost:8000
+```
+
+`npx serve` fonctionne aussi. Il n'y a ni build ni dépendance à installer : Three.js 0.160 est chargé depuis jsDelivr.
+
+## Publier sur GitHub Pages
+
+Le workflow `.github/workflows/pages.yml` publie le site à chaque push sur `main`. Une seule chose à faire : dans le dépôt, **Settings → Pages → Source : GitHub Actions**.
+
+## Format des liens partagés
+
+L'état tient dans l'ancre de l'adresse, par exemple :
+
+```
+#v=sol&t=2001-05-12T12:00&f=terre&s=6&c=3.2,1.1,0.4
+```
+
+| Clé | Rôle |
+|---|---|
+| `v` | vue : `sol`, `hel` ou `gal` |
+| `t` | date et heure UTC |
+| `tg` | temps galactique, en millions d'années (vue `gal`) |
+| `f` | astre suivi : `sun`, `terre`, `lune`, `jupiter`… |
+| `c` | caméra : distance, angle vertical, angle horizontal |
+| `s` | position du curseur de vitesse (0 à 100) |
+| `vx` | `1` pour ouvrir la comparaison avec le vortex |
+| `ch` | `1` pour démarrer en caméra embarquée (vue `gal`) |
+
+## Sous le capot
+
+- Three.js, rendu WebGL avec tampon de profondeur logarithmique : on passe de la surface d'une lune à 80 000 unités de distance sans artefact.
+- Shaders procéduraux (bruit simplex, cellules de Worley pour les cratères) dont le niveau de détail suit le zoom.
+- Bloom, tone mapping ACES, résolution qui baisse toute seule si l'appareil peine.
+- Textures 8K sur ordinateur, 4K et 2K sur mobile. Si elles ne chargent pas, la Terre et la Lune repassent en rendu procédural.
+
+## Idées pour la suite
+
+- Textures réelles pour Mars, Jupiter et Saturne
+- Diffusion atmosphérique physique (ciel bleu, couchers de soleil)
+- Éphémérides JPL pour les dates très anciennes
+- Version intégrable en une ligne (`<iframe>` ou composant web)
+
+Les contributions sont bienvenues : ouvrez une issue avant un gros changement.
+
+## Licences et crédits
+
+- **Code** : MIT, voir [LICENSE](LICENSE).
+- **Textures de la Terre et de la Lune** : [Solar System Scope](https://www.solarsystemscope.com/textures/), sous licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), d'après des données de la NASA. Détails dans [tex/CREDITS.md](tex/CREDITS.md).
+- **Three.js** : licence MIT.
