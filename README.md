@@ -17,17 +17,22 @@ On commence au sol de la Lune, on prend du recul jusqu'au système solaire, puis
 - **Partager un instant précis.** Le bouton « Partager » copie un lien qui rouvre la même vue, à la même date, sous le même angle. Avec le champ date, on peut montrer où était la Terre le jour de sa naissance.
 - **Exporter.** Une photo 3840×2160 signée, ou un clip vidéo de 10 secondes, en un clic.
 - **Démonter le « vortex ».** Une vidéo virale montre les planètes traîner derrière le Soleil comme une comète. Le bouton « Comparer au vortex » affiche cette version à côté de la vraie : une hélice, avec des orbites inclinées d'environ 60° sur la trajectoire du Soleil.
-- **Plonger dans la galaxie.** 220 000 étoiles, une barre centrale, des bras et des bandes de poussière. On touche « Soleil » et on descend jusqu'aux planètes, qui le suivent en hélice.
+- **Le vrai ciel en fond.** Derrière les planètes, le panorama photographique de la Voie lactée par l'ESO, placé à sa vraie position. Par-dessus, 24 723 étoiles réelles du catalogue HYG, chacune avec sa couleur et son éclat. Sirius, Bételgeuse ou Véga sont là où on les voit depuis la Terre.
+- **Les constellations.** Un bouton les affiche avec leurs noms en français. En touchant une étoile, on obtient sa fiche : distance en années-lumière, type spectral, température, et depuis combien de temps sa lumière voyage.
+- **Plonger dans la galaxie.** La Voie lactée est construite d'après la carte de la NASA et de l'ESO (R. Hurt) : bras, barre, bandes de poussière, bulbe en forme de cacahuète vu par la tranche. On touche « Soleil » et on descend jusqu'aux planètes, qui le suivent en hélice, au milieu des vraies étoiles voisines en 3D.
 - **Plein écran.** Un petit bouton rond, en bas à droite, masque le pupitre (touche `H` au clavier) pour ne garder que le ciel.
 - **Monter à bord.** Avec la « Caméra embarquée », on accompagne le Soleil pendant son tour de galaxie : les planètes au premier plan, le cœur de la Voie lactée en fond, et la caméra qui tourne avec la trajectoire.
 
 ![Les planètes avec leurs cartes réelles](docs/planetes.png)
+
+![Orion et ses voisines, avec le vrai panorama de la Voie lactée](docs/ciel-orion.png)
 
 | | |
 |---|---|
 | ![La Terre et ses nuages](docs/terre.png) | ![Saturne et ses anneaux](docs/saturne.png) |
 | ![Gros plan sur les cratères de la Lune](docs/lune-gros-plan.png) | ![La Voie lactée vue de haut](docs/voie-lactee.png) |
 | ![Les planètes suivent le Soleil dans la galaxie](docs/plongee-galactique.png) | ![Le vortex viral comparé à la vraie hélice](docs/vortex-vs-helice.png) |
+| ![La Voie lactée vue par la tranche, bulbe et poussière](docs/voie-lactee-profil.png) | |
 
 ## Ce qui est exact, et ce qui ne l'est pas
 
@@ -42,8 +47,10 @@ Pour que tout tienne à l'écran, il a fallu tricher sur certaines échelles. Vo
 | Périodes de rotation et inclinaison des axes (Vénus à l'envers, Uranus couchée) | Distances des lunes rapprochées |
 | Vitesse du Soleil dans la galaxie (≈ 230 km/s, un tour en ≈ 230 millions d'années) | Système solaire agrandi des millions de fois dans la vue galaxie |
 | Plan des orbites incliné d'environ 60° sur le plan galactique | Oscillation verticale du Soleil exagérée ×10 |
+| Position des étoiles et des constellations (catalogue HYG, écart mesuré ≤ 0,2° depuis Paris) | Étoiles voisines en 3D espacées ×20 autour du système solaire |
+| Orientation du plan galactique (matrice officielle équatorial → galactique) | Étoiles de la galaxie tirées de l'illustration de R. Hurt, pas d'un relevé |
 
-La Voie lactée est un modèle procédural (barre, quatre bras, poussière), pas un catalogue d'étoiles réel.
+Les étoiles du ciel sont réelles. Les 220 000 étoiles de la galaxie vue de loin suivent la carte de R. Hurt, faite d'après les relevés Spitzer et VISTA : la forme est juste, les étoiles prises une à une ne le sont pas.
 
 ## Lancer en local
 
@@ -91,11 +98,12 @@ L'état tient dans l'ancre de l'adresse, par exemple :
 | `vx` | `1` pour ouvrir la comparaison avec le vortex |
 | `live` | `1` pour démarrer en temps réel |
 | `ch` | `1` pour démarrer en caméra embarquée (vue `gal`) |
+| `cn` | `1` pour afficher les constellations |
 
 ## Sous le capot
 
 - Three.js, rendu WebGL avec tampon de profondeur logarithmique : on passe de la surface d'une lune à 80 000 unités de distance sans artefact.
-- Contrôles automatiques : la hauteur du Soleil à Paris, les éclipses de 1999 et 2000 et l'exemple de Meeus pour les lunes de Jupiter (16 décembre 1992) sont retrouvés à 0,1° près.
+- Contrôles automatiques : la hauteur du Soleil à Paris, les éclipses de 1999 et 2000 et l'exemple de Meeus pour les lunes de Jupiter (16 décembre 1992) sont retrouvés à 0,1° près. La hauteur de Sirius, Bételgeuse et de l'étoile Polaire vue de Paris est retrouvée à 0,2° près.
 - Shaders procéduraux (bruit simplex, cellules de Worley pour les cratères) dont le niveau de détail suit le zoom.
 - Bloom, tone mapping ACES, résolution qui baisse toute seule si l'appareil peine.
 - Textures : Terre en 8K sur ordinateur, autres planètes en 2K au démarrage puis en 4K quand on s'en approche. Si une image ne charge pas, l'astre repasse en rendu procédural.
@@ -113,4 +121,7 @@ Les contributions sont bienvenues : ouvrez une issue avant un gros changement.
 
 - **Code** : MIT, voir [LICENSE](LICENSE).
 - **Textures des planètes et de la Lune** : [Solar System Scope](https://www.solarsystemscope.com/textures/), sous licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), d'après des données de la NASA. Détails dans [tex/CREDITS.md](tex/CREDITS.md).
+- **Panorama du ciel** : ESO/S. Brunier, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Carte de la Voie lactée** : NASA/JPL-Caltech/ESO/R. Hurt (eso1339g), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Étoiles** : catalogue [HYG](https://github.com/astronexus/HYG-Database), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). **Constellations** : [d3-celestial](https://github.com/ofrohn/d3-celestial), BSD 3 clauses. Détails dans [data/CREDITS.md](data/CREDITS.md).
 - **Three.js** : licence MIT.

@@ -20,5 +20,5 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-The texture files in the tex/ folder are not covered by this license.
-See tex/CREDITS.md.
+The texture files in the tex/ folder and the sky data in the data/ folder
+are not covered by this license. See tex/CREDITS.md and data/CREDITS.md.

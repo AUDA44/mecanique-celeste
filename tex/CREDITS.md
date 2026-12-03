@@ -1,6 +1,8 @@
 # Crédits des textures
 
-Toutes les images de ce dossier proviennent de **Solar System Scope**
+## Planètes et Lune
+
+Les cartes des planètes et de la Lune proviennent de **Solar System Scope**
 (https://www.solarsystemscope.com/textures/), qui les a réalisées d'après des données de la NASA.
 Elles sont distribuées sous licence **Creative Commons Attribution 4.0 International**
 (https://creativecommons.org/licenses/by/4.0/).
@@ -28,3 +30,15 @@ Modifications apportées pour ce projet :
 | `saturn_ring_4k.png`, `saturn_ring_2k.png` | 8k_saturn_ring_alpha |
 | `uranus_2k.jpg` | 2k_uranus |
 | `neptune_2k.jpg` | 2k_neptune |
+
+## Ciel et Voie lactée
+
+| Fichier | Source | Licence |
+|---|---|---|
+| `sky_4k.jpg`, `sky_2k.jpg` | Panorama « The Milky Way panorama » (eso0932a), **ESO/S. Brunier**, https://www.eso.org/public/images/eso0932a/ | CC BY 4.0 |
+| `galaxy_top_4k.jpg`, `galaxy_top_2k.jpg` | « Artist's impression of the Milky Way » (eso1339g), **NASA/JPL-Caltech/ESO/R. Hurt**, https://www.eso.org/public/images/eso1339g/ | CC BY 4.0 |
+
+Modifications : le panorama est reprojeté en coordonnées galactiques (équirectangulaire, 4096 × 2048 et 2048 × 1024).
+L'appli le recale par une petite rotation (3,8°) mesurée sur 62 étoiles brillantes du catalogue HYG.
+La carte de la galaxie est réduite en 3840 et 2048 pixels.
+L'appli s'en sert comme disque texturé et y prélève ses 220 000 étoiles 3D (positions, couleurs, bandes de poussière).
