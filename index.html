@@ -33,6 +33,8 @@ h1{font:600 24px/1.05 'Space Grotesk',sans-serif;margin:0}
 .lb.sun{color:#ffcf80}.lb.moon{color:#b9c4dd;font-size:11px}.lb.x{color:#8fb0f0;pointer-events:none}.lb.x i{display:none}
 #card{position:fixed;left:16px;top:120px;width:250px;z-index:2;background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:12px 14px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 #card[hidden]{display:none}
+#cmove{display:flex;gap:6px;margin-top:10px}#cmove[hidden]{display:none}#cmove button{flex:1;font:500 12.5px 'IBM Plex Sans',sans-serif;color:var(--ink,#dfe6f5);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:6px 8px;cursor:pointer}@media (max-width:600px){#cmove{margin-right:36px}}
+#cmove button[aria-pressed=true]{background:#ffb547;color:#1a1206;border-color:#ffb547}
 #card h2{font:600 20px/1.1 'Space Grotesk',sans-serif;margin:0 28px 6px 0}
 #card dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0;font-size:13px}
 #card dt{color:var(--mute)}#card dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
@@ -128,7 +130,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
     <button data-m="gal">Voie lactée</button>
   </nav>
 </header>
-<aside id="card" hidden><button id="close" aria-label="Revenir à la vue d'ensemble">×</button><h2 id="cname"></h2><dl id="cfacts"></dl><p id="cnote"></p></aside>
+<aside id="card" hidden><button id="close" aria-label="Revenir à la vue d'ensemble">×</button><h2 id="cname"></h2><dl id="cfacts"></dl><p id="cnote"></p><div id="cmove" hidden><button data-mv="orb" aria-pressed="true">Orbite</button><button data-mv="rot" aria-pressed="false">Rotation</button></div></aside>
 <div id="toast"></div>
 <button id="hideui" aria-label="Masquer le menu" title="Masquer le menu (touche H)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <section class="dock" id="panel" aria-label="Commandes">
@@ -561,7 +563,7 @@ composer.addPass(new RenderPass(scene,camera));
 const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.8,.55,.92);composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const controls=new OrbitControls(camera,cv);
-controls.enableDamping=true;controls.dampingFactor=.08;controls.rotateSpeed=.6;controls.zoomSpeed=1.1;controls.enablePan=false;
+controls.enableDamping=true;controls.dampingFactor=.08;controls.rotateSpeed=.6;controls.zoomSpeed=.55;controls.enablePan=false;
 function resize(){const w=cv.clientWidth,h=cv.clientHeight;renderer.setPixelRatio(PR);renderer.setSize(w,h,false);composer.setPixelRatio(PR);composer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
  starMat.uniforms.uPR.value=PR;galMat.uniforms.uScale.value=h*PR*55;dustMat.uniforms.uScale.value=h*PR*55;
  document.documentElement.style.setProperty('--ph',$('#panel').offsetHeight+'px');}
@@ -907,7 +909,17 @@ const galSpeed=()=>.01*Math.pow(10000,spX.gal/100);
 const vPct=()=>.5*Math.pow(200,vX/100);
 const vel=()=>vPct()/100*48.5*AU;
 const VIEW={sol:{pos:[0,430,820],min:20,max:6000},hel:{pos:[-420,260,620],min:20,max:12000},gal:{pos:[0,26000,22000],min:.05,max:80000}};
-let focus=null,fly=null,chase=false,chaseInit=false;
+let focus=null,fly=null,chase=false,chaseInit=false,zoomGoal=null;
+// Zoom molette progressif : petits pas, glissement amorti (le pincement reste géré par OrbitControls, adouci)
+addEventListener('wheel',e=>{if(e.target!==cv)return;e.preventDefault();e.stopImmediatePropagation();if(fly)return;
+ let dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?400:1);dy=clamp(dy,-120,120);
+ const cur=zoomGoal??camera.position.distanceTo(controls.target);
+ zoomGoal=clamp(cur*Math.exp(dy*.0011),controls.minDistance,controls.maxDistance);},{passive:false,capture:true});
+const _zd=new THREE.Vector3();
+function applyZoom(dt){if(zoomGoal===null)return;if(fly){zoomGoal=null;return;}
+ _zd.copy(camera.position).sub(controls.target);const cur=_zd.length(),k=1-Math.exp(-dt*9);
+ const nd=Math.exp(Math.log(cur)+(Math.log(zoomGoal)-Math.log(cur))*k);camera.position.copy(controls.target).addScaledVector(_zd.normalize(),nd);
+ if(Math.abs(Math.log(nd/zoomGoal))<.002)zoomGoal=null;}
 const chaseLocal=new THREE.Vector3(),cT=new THREE.Vector3(),cR=new THREE.Vector3(),cY=new THREE.Vector3(0,1,0);
 function gBasis(){const a=PHI0-OMS*tg;cT.set(Math.sin(a),0,-Math.cos(a));cR.set(Math.cos(a),0,Math.sin(a));}
 function toLocalG(v,out){return out.set(v.dot(cT),v.dot(cY),v.dot(cR));}
@@ -933,7 +945,7 @@ function fmtSpeed(y){const h=y*8766;if(h<24)return fmt(h,h<10?1:0)+' h / s';cons
 function updUI(){const g=galSpeed();$('#spv').textContent=live&&mode!=='gal'?'Temps réel · 1 s / s':mode==='gal'?(g<1?fmt(g*1000,0)+' 000 ans / s':fmt(g,1)+' millions d’années / s'):fmtSpeed(plSpeed());$('#pv').textContent=fmtSpeed(yrsPerSec(spX.galpl));
  $('#vv').textContent=fmt(vPct(),1)+' % de la vitesse réelle';const pb=$('#play');pb.classList.toggle('paused',!playing);pb.setAttribute('aria-label',playing?'Pause':'Lecture');}
 let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>e.style.opacity=0,2600);}
-function setMode(m){mode=m;tgRef=tg;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+function setMode(m){mode=m;tgRef=tg;if(typeof resetTrail==='function')resetTrail();document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
  $('#vrow').hidden=m!=='hel';$('#prow').hidden=m!=='gal';$('#live').disabled=m==='gal';if(m==='gal'&&live){live=false;$('#live').classList.remove('on');}$('#sp').value=spX[m];$('#info').textContent=INFO[m];$('#dive').hidden=m!=='gal';$('#chase').hidden=m!=='gal';chase=false;$('#chase').classList.remove('on');$('#vortex').hidden=m!=='hel';vortexOn=false;$('#vortex').classList.remove('on');
  st.giants=giantsDef[m];document.querySelectorAll('.chip[data-t]').forEach(b=>{b.classList.toggle('on',st[b.dataset.t]);b.hidden=m==='gal'&&(b.dataset.t==='giants'||b.dataset.t==='cons');b.setAttribute('aria-pressed',st[b.dataset.t]);});
  if(m==='hel')tRef=simT;
@@ -945,22 +957,22 @@ function setMode(m){mode=m;tgRef=tg;document.querySelectorAll('.tabs button').fo
 const wp=new THREE.Vector3(),tmp=new THREE.Vector3(),tmp2=new THREE.Vector3();
 function worldR(b){return b.R*system.scale.x;}
 function select(id){
- const b=id?byId[id]:null;focus=b;tgRef=tg;if(b&&window.__planetTex)window.__planetTex(b.id);chase=false;$('#chase').classList.remove('on');
+ const b=id?byId[id]:null;focus=b;tgRef=tg;zoomGoal=null;
+ if(b&&b.kind!=='sun'&&mode!=='gal'&&!st.giants&&(b.a>=3||(b.par&&b.par.a>=3))){st.giants=true;const gc=document.querySelector('.chip[data-t=giants]');if(gc){gc.classList.add('on');gc.setAttribute('aria-pressed','true');}}if(b&&window.__planetTex)window.__planetTex(b.id);chase=false;$('#chase').classList.remove('on');
  bodies.forEach(x=>x.chip.classList.toggle('sel',x===b));chipAll.classList.toggle('sel',!b);
  let target,dist;
  if(!b){if(mode==='gal'){target=new THREE.Vector3();dist=new THREE.Vector3(...VIEW.gal.pos).length();}else{target=sunMesh.getWorldPosition(new THREE.Vector3());dist=new THREE.Vector3(...VIEW[mode].pos).length();}
   if(camera.aspect<1)dist*=1.7;
   controls.minDistance=VIEW[mode].min;}
- else{target=null;dist=b.kind==='sun'&&mode==='gal'?384*SGAL*4.5:worldR(b)*(b.kind==='sun'?3.2:3.4);controls.minDistance=worldR(b)*1.015;if(camera.aspect<1)dist*=1.5;
-  if(b.kind!=='sun'&&mode!=='gal'&&!live&&plSpeed()>1/365){spX[mode]=6;$('#sp').value=6;updUI();toast('Temps ralenti à 2 h / s pour voir la rotation');}
+ else{target=null;dist=b.kind==='sun'&&mode==='gal'?384*SGAL*4.5:worldR(b)*(b.kind==='sun'?3.2:mode==='gal'?3.4:16);controls.minDistance=worldR(b)*1.015;if(camera.aspect<1)dist*=1.5;
   if(mode==='gal'&&galSpeed()>.06){spX.gal=17;$('#sp').value=17;updUI();toast('Temps galactique ralenti pour suivre les planètes');}}
  const dir=camera.position.clone().sub(controls.target).normalize();
  if(b&&b.kind!=='sun'){const bp=b.mesh.getWorldPosition(new THREE.Vector3()),ts=uSun.clone().sub(bp).normalize();
   dir.multiplyScalar(.35).addScaledVector(ts,.8).add(new THREE.Vector3(0,.25,0)).normalize();}
  if(b&&b.kind==='sun'&&mode==='gal'){const ag=PHI0-OMS*tg;dir.set(Math.cos(ag),0,Math.sin(ag)).multiplyScalar(-1).addScaledVector(new THREE.Vector3(Math.sin(ag),0,-Math.cos(ag)),.35).add(new THREE.Vector3(0,.55,0)).normalize();}
  fly={t:0,fromT:controls.target.clone(),fromD:camera.position.distanceTo(controls.target),toD:dist,dir,dir0:camera.position.clone().sub(controls.target).normalize(),fixed:target};
- showCard(b);}
-function showCard(b){const c=$('#card');if(!b){c.hidden=true;return;}c.hidden=false;$('#cname').textContent=b.name;
+ showCard(b);resetTrail();if(b&&b.kind!=='sun'&&mode!=='gal')setMove('orb',true);}
+function showCard(b){$('#cmove').hidden=!b||b.kind==='sun'||mode==='gal';const c=$('#card');if(!b){c.hidden=true;return;}c.hidden=false;$('#cname').textContent=b.name;
  const lab=['Diamètre','Jour (rotation)',b.kind==='moon'?'Orbite':'Année','Température'];
  $('#cfacts').innerHTML='';b.f.forEach((v,i)=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=lab[i];dd.textContent=v;$('#cfacts').append(dt,dd);});
  $('#cnote').textContent=b.note||'';}
@@ -1132,6 +1144,31 @@ function updateUniforms(){
  bodies.forEach(b=>{if(!b.mat)return;b.mesh.getWorldPosition(b.mat.uniforms.uCenter.value);b.mat.uniforms.uR.value=worldR(b);
   if(b.ring){const n=b.ringMat.uniforms.uN.value.set(0,0,1).transformDirection(b.ring.matrixWorld);b.mat.uniforms.uRingN.value.copy(n);
    b.ringMat.uniforms.uCenter.value.copy(b.mat.uniforms.uCenter.value);b.ringMat.uniforms.uR.value=worldR(b);}});}
+/* ---------- Déplacement de l'astre suivi : traînée + orbite surlignée ---------- */
+const NTRF=300,trF=(()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(NTRF*3),3));
+ g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(NTRF*3),3));g.setDrawRange(0,0);
+ const l=new THREE.Line(g,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));l.frustumCulled=false;l.renderOrder=3;return l;})();
+let trN=0,trLastT=null,trBody=null,moveMode='orb';
+const periodYr=b=>b.kind==='moon'?b.P/365.25:b.o.P;
+function resetTrail(){trN=0;trLastT=null;trF.geometry.setDrawRange(0,0);if(trF.parent)trF.parent.remove(trF);
+ bodies.forEach(x=>{if(x.orbit&&x.kind!=='sun')x.orbit.material.opacity=x.kind==='moon'?.22:.3;});trBody=null;
+ const b=focus;if(!b||b.kind==='sun'||mode==='gal')return;trBody=b;(b.kind==='moon'?b.og:system).add(trF);b.orbit.material.opacity=.5;
+ const c=new THREE.Color(b.kind==='moon'?'#cfd8ee':b.col).lerp(new THREE.Color('#ffffff'),.5);trF.userData.c=c;}
+function updateFocusTrail(){const b=trBody;if(!b||b!==focus)return;const P=periodYr(b),step=P/400;
+ if(trLastT!==null&&(Math.abs(simT-trLastT)>P/3||simT<trLastT-step*2)){trN=0;trLastT=null;}
+ if(trLastT!==null&&Math.abs(simT-trLastT)<step)return;trLastT=simT;
+ const v=b.kind==='moon'?b.mesh.position:b.pivot.position,pa=trF.geometry.attributes.position.array,ca=trF.geometry.attributes.color.array;
+ if(trN===NTRF){pa.copyWithin(0,3);trN--;}pa[trN*3]=v.x;pa[trN*3+1]=v.y;pa[trN*3+2]=v.z;trN++;
+ const c=trF.userData.c;for(let i=0;i<trN;i++){const f=Math.pow((i+1)/trN,1.3)*1.3;ca[i*3]=c.r*f;ca[i*3+1]=c.g*f;ca[i*3+2]=c.b*f;}
+ trF.geometry.attributes.position.needsUpdate=true;trF.geometry.attributes.color.needsUpdate=true;trF.geometry.setDrawRange(0,trN);}
+function setMove(m,quiet){const b=focus;if(!b||b.kind==='sun'||mode==='gal')return;moveMode=m;
+ $('#cmove').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mv===m));
+ if(live)setLive(false);if(!playing){playing=true;}
+ const want=m==='orb'?periodYr(b)/30:1/(365.25*12);   // orbite : un tour en 30 s ; rotation : 2 h / s
+ spX[mode]=clamp(Math.round(100*Math.log(want*8766)/Math.log(175320)),0,100);$('#sp').value=spX[mode];updUI();
+ const fd=worldR(b)*(m==='orb'?16:3.4)*(camera.aspect<1?1.5:1);if(fly)fly.toD=fd;else if(!quiet)zoomGoal=clamp(fd,controls.minDistance,controls.maxDistance);
+ toast(m==='orb'?b.name+' : un tour d’orbite en 30 secondes':'Temps ralenti à 2 h / s pour voir la rotation');}
+$('#cmove').addEventListener('click',e=>{const m=e.target.closest('button');if(m)setMove(m.dataset.mv);});
 function followFocus(dt){
  if(fly){fly.t=Math.min(1,fly.t+dt/1.4);const e=fly.t<.5?4*fly.t**3:1-Math.pow(-2*fly.t+2,3)/2;
   const tp=fly.fixed||focus.mesh.getWorldPosition(tmp2);controls.target.lerpVectors(fly.fromT,tp,e);
@@ -1179,9 +1216,9 @@ function frame(now){
  const rdt=Math.min(.25,(now-last)/1000),dt=Math.min(.05,rdt);last=now;
  if(live&&mode!=='gal'){simT=(Date.now()-J2000)/YR;}else if(playing){simT+=dt*plSpeed();}
  if(playing&&mode==='gal')tg+=dt*galSpeed();
- placeSystem();updateBodies();
+ placeSystem();updateBodies();updateFocusTrail();
  if(mode==='hel'){updateTrails();}updateVortex();if(mode==='gal'){updateGalaxy();updateGalTrails();}
- scene.updateMatrixWorld();updateUniforms();followFocus(rdt);updateMarks();
+ scene.updateMatrixWorld();updateUniforms();followFocus(rdt);applyZoom(rdt);updateMarks();
  if(!fly)controls.update();
  if(chase&&chaseInit&&!fly){gBasis();toLocalG(tmp.copy(camera.position).sub(controls.target),chaseLocal);}
  stars.position.copy(camera.position);updateSky();

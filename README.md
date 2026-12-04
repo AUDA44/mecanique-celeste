@@ -11,6 +11,7 @@ On commence au sol de la Lune, on prend du recul jusqu'au système solaire, puis
 ## Ce qu'on peut faire
 
 - **Suivre le ciel en direct.** Le bouton « Direct » passe en temps réel : planètes à leur vraie place, jour et nuit sur la Terre à l'heure exacte, vraie phase de la Lune, lunes de Jupiter au bon endroit.
+- **Voir chaque astre avancer.** En touchant une planète ou une lune, une traînée lumineuse dessine le chemin qu'elle vient de parcourir, et son orbite s'allume. Le bouton « Orbite / Rotation » de sa fiche règle la vitesse : un tour d'orbite en 30 secondes, ou 2 h par seconde pour la voir tourner sur elle-même.
 - **Zoomer sans limite.** Les surfaces sont calculées au pixel par des shaders. On descend jusqu'au relief de la Lune ou de Mars sans voir de pixel.
 - **Voir les vraies planètes.** Mercure, Vénus, Mars, Jupiter, Saturne et ses anneaux, Uranus et Neptune portent leurs cartes réelles. Le relief de Mars et de Mercure prend la lumière rasante, et en s'approchant de Vénus les nuages s'effacent pour montrer la surface radar.
 - **Voir la vraie Terre.** Cartes satellite en 8K : océans avec reflet du Soleil, nuages et leur ombre, villes éclairées la nuit, lueur orangée au crépuscule.
