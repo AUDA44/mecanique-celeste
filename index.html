@@ -919,6 +919,7 @@ const vPct=()=>.5*Math.pow(200,vX/100);
 const vel=()=>vPct()/100*48.5*AU;
 const VIEW={sol:{pos:[0,430,820],min:20,max:6000},hel:{pos:[-420,260,620],min:20,max:12000},gal:{pos:[0,26000,22000],min:.05,max:80000}};
 let focus=null,fly=null,chase=false,chaseInit=false,zoomGoal=null,tour=null,v916=false;
+let vclock=null;const clk=()=>vclock===null?performance.now():vclock;   // horloge virtuelle pendant un rendu image par image
 // Zoom molette progressif : petits pas, glissement amorti (le pincement reste géré par OrbitControls, adouci)
 addEventListener('wheel',e=>{if(e.target!==cv)return;e.preventDefault();e.stopImmediatePropagation();if(fly)return;
  let dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?400:1);dy=clamp(dy,-120,120);
@@ -1098,31 +1099,71 @@ function signature(x,W,H,lab){
  const y1=H>W?H*.07+fs:H-fs*2.3,y2=H>W?y1+fs*1.1:H-fs*1.2;
  x.fillText('Mécanique céleste',fs*1.4,y1);x.font='500 '+Math.round(fs*.62)+'px "IBM Plex Sans",sans-serif';x.fillStyle='rgba(255,181,71,.95)';x.fillText(lab,fs*1.4,y2);x.restore();}
 $('#snap').addEventListener('click',()=>{toast(v916?'Rendu 9:16 en cours…':'Rendu 4K en cours…');setTimeout(snap4k,60);});
-let rec=null,recFrame=null;
-/* Enregistre la scène dans un canevas aux dimensions fixes (1920×1080 ou 1080×1920) : la scène est recadrée au centre,
-   l'étiquette et la signature sont redessinées par-dessus. secs = durée, ou null pour filmer jusqu'à stopRec(). */
-function startRec(secs,onEnd){
- if(rec)return false;if(!cv.captureStream||!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){toast('Ce navigateur ne sait pas enregistrer de vidéo');return false;}
- const mt=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
- const RW=v916?1080:1920,RH=v916?1920:1080,rc=document.createElement('canvas');rc.width=RW;rc.height=RH;const rx=rc.getContext('2d');
- const chunks=[],st0=rc.captureStream(60);
- try{rec=new MediaRecorder(st0,mt?{mimeType:mt,videoBitsPerSecond:16e6}:{videoBitsPerSecond:16e6});}catch(e){rec=null;toast('Enregistrement impossible');return false;}
- recFrame=()=>{const w=W2(),h=H2(),ta=RW/RH;let cw=w,ch=h;if(w/h>ta)cw=h*ta;else ch=w/ta;const ox=(w-cw)/2,oy=(h-ch)/2,bx=cv.width/w,by=cv.height/h,s=RW/cw;
+let rec=null,recFrame=null,off=null,muxMod=null;
+const FPS=60;
+/* Canevas de sortie aux dimensions fixes (1920×1080 ou 1080×1920) : la scène est recadrée au centre,
+   l'étiquette, la signature et les fondus sont redessinés par-dessus. */
+function outCanvas(){const RW=v916?1080:1920,RH=v916?1920:1080,rc=document.createElement('canvas');rc.width=RW;rc.height=RH;const rx=rc.getContext('2d');
+ const crop=()=>{const w=W2(),h=H2(),ta=RW/RH;let cw=w,ch=h;if(w/h>ta)cw=h*ta;else ch=w/ta;return {w,h,cw,ch,ox:(w-cw)/2,oy:(h-ch)/2};};
+ const draw=()=>{const {w,h,cw,ch,ox,oy}=crop(),bx=cv.width/w,by=cv.height/h,s=RW/cw;
   rx.setTransform(1,0,0,1,0,0);rx.fillStyle='#000';rx.fillRect(0,0,RW,RH);rx.drawImage(cv,ox*bx,oy*by,cw*bx,ch*by,0,0,RW,RH);
   rx.setTransform(s,0,0,s,-ox*s,-oy*s);drawCallout(rx,w,h);rx.setTransform(1,0,0,1,0,0);signature(rx,RW,RH,$('#read').textContent);drawFade(rx,RW,RH);};
- rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
- rec.onstop=()=>{const type=rec.mimeType||mt||'video/webm',ext=type.includes('mp4')?'mp4':'webm';rec=null;recFrame=null;if(onEnd)onEnd();
-  const vb=new Blob(chunks,{type});openShot('vid',URL.createObjectURL(vb),'mecanique-celeste-'+stamp()+(v916?'-9x16':'')+'.'+ext,(v916?'Vidéo verticale 1080×1920 (':'Vidéo 1920×1080 (')+ext.toUpperCase()+'). '+DLHINT,vb);};
- if(!playing){playing=true;updUI();}recFrame();rec.start(500);
- if(secs){let n=secs;const btn=$('#clip');btn.classList.add('rec');btn.textContent='● '+n;
-  const iv=setInterval(()=>{n--;btn.textContent='● '+n;if(n<=0||!rec){clearInterval(iv);btn.classList.remove('rec');btn.textContent='Vidéo 10 s';if(rec)rec.stop();}},1000);}
+ return {rc,RW,RH,crop,draw};}
+function recUI(on,label){const btn=tour?$('#tourRec'):$('#clip');btn.classList.toggle('rec',on);btn.textContent=on?label:(tour?'Filmer la visite':'Vidéo 10 s');}
+function videoReady(blob,ext,fps60,onEnd){if(onEnd)onEnd();recUI(false);
+ openShot('vid',URL.createObjectURL(blob),'mecanique-celeste-'+stamp()+(v916?'-9x16':'')+'.'+ext,(v916?'Vidéo verticale 1080×1920':'Vidéo 1920×1080')+(fps60?', 60 images/s':'')+' ('+ext.toUpperCase()+'). '+DLHINT,blob);}
+
+/* Rendu image par image (WebCodecs) : chaque image est calculée avec un pas de 1/60 s puis encodée en H.264.
+   La vidéo est parfaitement fluide quelle que soit la puissance de l'appareil ; le rendu peut prendre plus longtemps que la durée filmée. */
+async function codecFor(w,h){for(const c of ['avc1.64002a','avc1.640033','avc1.4d002a','avc1.42002a']){
+  try{const r=await VideoEncoder.isConfigSupported({codec:c,width:w,height:h,bitrate:12e6,framerate:FPS});if(r.supported)return c;}catch(e){}}return null;}
+async function startOffline(secs,onEnd){
+ if(rec||off||!window.VideoEncoder||!window.VideoFrame)return false;
+ const O=outCanvas();let codec;
+ try{muxMod=muxMod||await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs');codec=await codecFor(O.RW,O.RH);}catch(e){return false;}
+ if(!codec||off||rec)return false;
+ const M=muxMod,muxer=new M.Muxer({target:new M.ArrayBufferTarget(),video:{codec:'avc',width:O.RW,height:O.RH,frameRate:FPS},fastStart:'in-memory'});
+ let fail=null;const enc=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error:e=>{fail=e;}});
+ try{enc.configure({codec,width:O.RW,height:O.RH,bitrate:12e6,framerate:FPS,latencyMode:'quality',avc:{format:'avc'}});}catch(e){return false;}
+ const me=off={stop:false,n:0,max:secs?Math.round(secs*FPS):Infinity},PR0=PR;
+ PR=clamp(O.RH/O.crop().ch,PRMAX,3);resize();                     // le canevas est rendu à la résolution de la vidéo, pour une image nette
+ if(live)setLive(false);if(!playing){playing=true;updUI();}
+ vclock=performance.now();last=vclock;recFrame=O.draw;recUI(true,'Rendu…');
+ (async()=>{
+  try{while(!me.stop&&me.n<me.max&&!fail){
+    vclock+=1000/FPS;tick(vclock);
+    const vf=new VideoFrame(O.rc,{timestamp:Math.round(me.n*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(vf,{keyFrame:me.n%(FPS*2)===0});vf.close();me.n++;
+    if(me.n%10===0)recUI(true,secs?'Rendu '+Math.round(100*me.n/me.max)+' %':'● Rendu '+Math.floor(me.n/FPS)+' s');
+    while(enc.encodeQueueSize>4)await new Promise(r=>setTimeout(r,4));
+    await new Promise(r=>setTimeout(r,0));}            // laisse la visite et l'interface avancer entre deux images
+   await enc.flush();enc.close();muxer.finalize();}
+  catch(e){fail=fail||e;}
+  off=null;vclock=null;recFrame=null;last=performance.now();PR=PR0;resize();
+  if(fail){recUI(false);if(onEnd)onEnd();toast('Rendu vidéo interrompu sur cet appareil');return;}
+  videoReady(new Blob([muxer.target.buffer],{type:'video/mp4'}),'mp4',true,onEnd);})();
  return true;}
-function stopRec(){if(rec&&rec.state!=='inactive')rec.stop();}
-$('#clip').addEventListener('click',()=>{if(!rec)startRec(10);});
+
+/* Secours (navigateurs sans WebCodecs) : enregistrement en temps réel, fluide seulement si l'appareil suit. */
+function startRec(secs,onEnd){
+ if(rec||off)return false;if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){toast('Ce navigateur ne sait pas enregistrer de vidéo');return false;}
+ const mt=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+ const O=outCanvas(),chunks=[],st0=O.rc.captureStream(FPS);
+ try{rec=new MediaRecorder(st0,mt?{mimeType:mt,videoBitsPerSecond:12e6}:{videoBitsPerSecond:12e6});}catch(e){rec=null;toast('Enregistrement impossible');return false;}
+ recFrame=O.draw;
+ rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+ rec.onstop=()=>{const type=rec.mimeType||mt||'video/webm',ext=type.includes('mp4')?'mp4':'webm';recFrame=null;rec=null;videoReady(new Blob(chunks,{type}),ext,false,onEnd);};
+ if(!playing){playing=true;updUI();}O.draw();rec.start(500);
+ let n=secs||0;recUI(true,secs?'● '+n:'● Arrêter le film');
+ if(secs){const iv=setInterval(()=>{n--;if(rec)recUI(true,'● '+n);if(n<=0||!rec){clearInterval(iv);if(rec)rec.stop();}},1000);}
+ return true;}
+/* Filmer : rendu image par image si possible, sinon temps réel */
+async function filmVideo(secs,onEnd){if(rec||off)return false;if(await startOffline(secs,onEnd))return true;return startRec(secs,onEnd);}
+function stopRec(){if(off)off.stop=true;else if(rec&&rec.state!=='inactive')rec.stop();}
+$('#clip').addEventListener('click',()=>{if(!rec&&!off)filmVideo(10);});
 /* Format vertical : la scène se recadre en 9:16 à l'écran, pour viser comme dans un reel */
 function setV916(on){v916=on;document.body.classList.toggle('v916',on);const b=$('#v916');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);
  $('#snap').textContent=on?'Photo 9:16':'Photo 4K';resize();toast(on?'Cadre 9:16 : ce que vous voyez sera filmé':'Retour au format paysage');}
-$('#v916').addEventListener('click',()=>{if(!rec)setV916(!v916);});
+$('#v916').addEventListener('click',()=>{if(!rec&&!off)setV916(!v916);});
 
 /* ================= Visite guidée ================= */
 /* Chaque étape : la vue, l'astre visé (sel), ou un point fixe (at + dist), le texte de l'étiquette, la durée de pause en secondes. */
@@ -1135,15 +1176,17 @@ const TOUR=[
  {m:'gal',sel:null,here:true,title:'Nous sommes ici',sub:'À 26 000 années-lumière du centre de la galaxie',hold:4.5},
  {m:'gal',at:[0,0,0],dist:12000,dir:[.45,.62,.64],R:1100,title:'Bulbe galactique',sub:'Des milliards de vieilles étoiles',hold:4.5},
  {m:'gal',sel:'sun',title:'Le Soleil',sub:'Un tour de galaxie en 230 millions d’années',hold:5.5}];
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function fadeTo(v,ms,me){const a0=fadeA,t0=performance.now();for(;;){if(tour!==me)return;const k=Math.min(1,(performance.now()-t0)/ms);fadeA=a0+(v-a0)*k;if(k>=1)return;await sleep(16);}}
-async function hold(sec,me){const end=performance.now()+sec*1000;while(performance.now()<end){if(tour!==me)return false;await sleep(50);}return tour===me;}
+/* Les attentes avancent avec les images rendues : la visite garde le même rythme à l'écran et dans un rendu image par image. */
+const waiters=[];const sleep=ms=>new Promise(r=>waiters.push({t:clk()+ms,r}));
+function wake(){const t=clk();for(let i=waiters.length-1;i>=0;i--)if(waiters[i].t<=t){waiters[i].r();waiters.splice(i,1);}}
+async function fadeTo(v,ms,me){const a0=fadeA,t0=clk();for(;;){if(tour!==me)return;const k=Math.min(1,(clk()-t0)/ms);fadeA=a0+(v-a0)*k;if(k>=1)return;await sleep(16);}}
+async function hold(sec,me){const end=clk()+sec*1000;while(clk()<end){if(tour!==me)return false;await sleep(50);}return tour===me;}
 function tourBtns(on){const b=$('#tour');b.classList.toggle('on',on);b.textContent=on?'Arrêter la visite':'Visite guidée';
- const r=$('#tourRec');r.classList.toggle('rec',on&&!!rec);r.textContent=on&&rec?'● Arrêter le film':'Filmer la visite';document.body.classList.toggle('tour',on);}
+ const r=$('#tourRec');if(!on||!(rec||off)){r.classList.remove('rec');r.textContent='Filmer la visite';}document.body.classList.toggle('tour',on);}
 async function runTour(film){
  if(tour){stopTour();return;}
  const me=tour={film};if(live)setLive(false);playing=true;simT=(Date.now()-J2000)/YR;tRef=simT;updUI();   // « aujourd’hui » : la visite part de la date du jour
- if(film&&!startRec(null,()=>{if(tour===me)stopTour();})){tour=null;return;}
+ if(film){tourBtns(true);if(!await filmVideo(null,()=>{if(tour===me)stopTour();})){tour=null;tourBtns(false);return;}}
  tourBtns(true);fadeA=film?1:0;
  for(const s of TOUR){
   if(tour!==me)return;
@@ -1163,7 +1206,7 @@ async function runTour(film){
  await fadeTo(1,700,me);if(tour!==me)return;stopTour();}
 function stopTour(){if(!tour)return;const t=tour;tour=null;controls.autoRotate=false;fadeA=0;setCallout(bodyCallout(focus));if(t.film)stopRec();tourBtns(false);}
 $('#tour').addEventListener('click',()=>runTour(false));
-$('#tourRec').addEventListener('click',()=>{if(tour){stopTour();return;}if(!rec)runTour(true);});
+$('#tourRec').addEventListener('click',()=>{if(tour){stopTour();return;}if(!rec&&!off)runTour(true);});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&tour)stopTour();});
 
 /* ================= Mise à jour ================= */
@@ -1210,7 +1253,7 @@ function updateGalaxy(){galMat.uniforms.uPhi.value=-OMP*tg;galDisc.rotation.y=OM
  const a=galTrail.geometry.attributes.position.array,n=a.length/3;for(let k=0;k<n;k++){sunGal(tg-(n-1-k)*230/(n-1),tmp);a[k*3]=tmp.x;a[k*3+1]=tmp.y;a[k*3+2]=tmp.z;}
  galTrail.geometry.attributes.position.needsUpdate=true;}
 function updateUniforms(){
- sunMesh.getWorldPosition(uSun);sunMat.uniforms.uClock.value=performance.now()/1000;
+ sunMesh.getWorldPosition(uSun);sunMat.uniforms.uClock.value=clk()/1000;
  {const v=byId.venus;if(v.mat.uniforms.uNight.value!==blankT){const k=camera.position.distanceTo(v.mesh.getWorldPosition(tmp))/worldR(v);
   const rv=clamp((2-k)/.7,0,1);v.mat.uniforms.uReveal.value=rv;if(v.atmMesh)v.atmMesh.material.uniforms.uInt.value=v.atmMesh.userData.int*(1-.85*rv);}}
  bodies.forEach(b=>{if(!b.mat)return;b.mesh.getWorldPosition(b.mat.uniforms.uCenter.value);b.mat.uniforms.uR.value=worldR(b);
@@ -1245,7 +1288,7 @@ function followFocus(dt){
  if(fly){fly.t=Math.min(1,fly.t+dt/1.4);const e=fly.t<.5?4*fly.t**3:1-Math.pow(-2*fly.t+2,3)/2;
   const tp=fly.fixed||focus.mesh.getWorldPosition(tmp2);controls.target.lerpVectors(fly.fromT,tp,e);
   const d=Math.exp(Math.log(fly.fromD)+(Math.log(fly.toD)-Math.log(fly.fromD))*e);camera.position.copy(controls.target).addScaledVector(tmp.copy(fly.dir0).lerp(fly.dir,e).normalize(),d);
-  if(fly.t>=1){if(fly.endOff)camera.position.copy(controls.target).add(fly.endOff);fly=null;}return;}
+  if(fly.t>=1){if(fly.endOff)camera.position.copy(controls.target).add(fly.endOff);fly=null;}camera.lookAt(controls.target);return;}
  if(chase){gBasis();sunMesh.getWorldPosition(tmp2);if(!chaseInit){toLocalG(tmp.copy(camera.position).sub(controls.target),chaseLocal);chaseInit=true;}
   controls.target.copy(tmp2);camera.position.copy(tmp2).add(toWorldG(chaseLocal,tmp));return;}
  if(focus){focus.mesh.getWorldPosition(tmp2);tmp.copy(tmp2).sub(controls.target);controls.target.add(tmp);camera.position.add(tmp);}
@@ -1283,12 +1326,12 @@ const TAG={sun:'Notre étoile · 109 fois la largeur de la Terre',mercure:'La pl
  ganymede:'La plus grande lune · plus large que Mercure',callisto:'L’une des surfaces les plus cratérisées',titan:'Des lacs de méthane liquide'};
 const co=$('#co'),coX=co.getContext('2d'),_cp=new THREE.Vector3();
 let callout=null,fadeA=0;          // fadeA : voile noir des fondus de la visite (0 = transparent)
-function setCallout(o){callout=o?Object.assign({t0:performance.now()},o):null;}
+function setCallout(o){callout=o?Object.assign({t0:clk()},o):null;}
 /* Dessine l'étiquette dans un contexte 2D dont l'unité est le pixel CSS du canevas (w × h) ; la caméra doit avoir l'aspect w/h. */
 function drawCallout(x,w,h,scr){
  if(scr&&callout)callout.box=null;
  if(!callout||(!st.labels&&!tour))return;
- const now=performance.now();if(fly){callout.t0=now;return;}           // on attend la fin du vol de caméra
+ const now=clk();if(fly){callout.t0=now;return;}           // on attend la fin du vol de caméra
  const a=clamp((now-callout.t0-150)/550,0,1);if(a<=0)return;
  const p=callout.pos(_cp);if(!p)return;const dist=camera.position.distanceTo(p);const pr=p.project(camera);if(pr.z>1||pr.z<-1)return;
  const sx=(pr.x*.5+.5)*w,sy=(-pr.y*.5+.5)*h;if(sx<-20||sx>w+20||sy<-20||sy>h+20)return;
@@ -1331,7 +1374,8 @@ function readout(){let t;
 
 /* ================= Boucle ================= */
 let last=performance.now(),acc=0,frames=0;
-function frame(now){
+function frame(now){if(!off)tick(now);requestAnimationFrame(frame);}
+function tick(now){
  const rdt=Math.min(.25,(now-last)/1000),dt=Math.min(.05,rdt);last=now;
  if(live&&mode!=='gal'){simT=(Date.now()-J2000)/YR;}else if(playing){simT+=dt*plSpeed();}
  if(playing&&mode==='gal')tg+=dt*galSpeed();
@@ -1342,13 +1386,13 @@ function frame(now){
  if(chase&&chaseInit&&!fly){gBasis();toLocalG(tmp.copy(camera.position).sub(controls.target),chaseLocal);}
  stars.position.copy(camera.position);updateSky();
  composer.render();updateLabels();drawOverlay();readout();
- acc+=dt;frames++;if(acc>2){const avg=acc/frames;acc=0;frames=0;
-  if(avg>.034&&PR>1){PR=Math.max(1,PR-.25);resize();}else if(avg<.018&&PR<PRMAX){PR=Math.min(PRMAX,PR+.25);resize();}}
- requestAnimationFrame(frame);}
+ if(!off){acc+=dt;frames++;if(acc>2){const avg=acc/frames;acc=0;frames=0;
+  if(avg>.034&&PR>1){PR=Math.max(1,PR-.25);resize();}else if(avg<.018&&PR<PRMAX){PR=Math.min(PRMAX,PR+.25);resize();}}}
+ wake();}
 const ro=new ResizeObserver(resize);ro.observe(cv);resize();
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();$('#err').hidden=false;$('#err').firstElementChild.textContent='Le contexte WebGL a été perdu. Rechargez la page.';});
 if(!applyHash())setMode('sol');updUI();if(innerWidth>=900)openSec('astres');requestAnimationFrame(frame);
-window.__sim={runTour,stopTour,setV916,get tour(){return tour},get fadeA(){return fadeA},get callout(){return callout},setLive,openSec,get live(){return live},get chase(){return chase},extras,select,setMode,setVortex,stateHash,snap4k,get simT(){return simT},set simT(v){simT=v},camera,controls,bodies};
+window.__sim={tick,filmVideo,get off(){return off},runTour,stopTour,setV916,get tour(){return tour},get fadeA(){return fadeA},get callout(){return callout},setLive,openSec,get live(){return live},get chase(){return chase},extras,select,setMode,setVortex,stateHash,snap4k,get simT(){return simT},set simT(v){simT=v},camera,controls,bodies};
 }
 </script>
 </body>
