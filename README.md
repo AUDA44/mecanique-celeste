@@ -17,13 +17,14 @@ On commence au sol de la Lune, on prend du recul jusqu'au système solaire, puis
 - **Voir la vraie Terre.** Cartes satellite en 8K : océans avec reflet du Soleil, nuages et leur ombre, villes éclairées la nuit, lueur orangée au crépuscule.
 - **Partager un instant précis.** Le bouton « Partager » copie un lien qui rouvre la même vue, à la même date, sous le même angle. Avec le champ date, on peut montrer où était la Terre le jour de sa naissance.
 - **Lire chaque astre d'un coup d'œil.** L'astre suivi est entouré d'un cercle, et un trait le relie à son nom en capitales, suivi d'une phrase qui le résume (« Jupiter · 1 300 Terres tiendraient dedans »). L'étiquette apparaît aussi sur les photos et les vidéos.
-- **Suivre la visite guidée.** Le bouton « Visite guidée » enchaîne en 50 secondes la Terre, la Lune, Jupiter, Saturne, puis la Voie lactée, son bulbe et le Soleil en route autour de la galaxie. La caméra tourne doucement à chaque arrêt, avec un fondu au noir entre les vues. Un geste sur l'écran, ou la touche Échap, l'arrête.
+- **Suivre la visite guidée.** Le bouton « Visite guidée » enchaîne en 70 secondes la Terre, la Lune, Jupiter, Saturne, puis la Voie lactée, son bulbe et le Soleil en route autour de la galaxie, avant de reculer jusqu'à Andromède et de jouer la collision en accéléré. La caméra tourne doucement à chaque arrêt, avec un fondu au noir entre les vues. Un geste sur l'écran, ou la touche Échap, l'arrête.
 - **Exporter.** Une photo 3840×2160 signée, ou un clip vidéo de 10 secondes, en un clic. « Filmer la visite » enregistre la visite guidée entière. Les vidéos sont calculées image par image à 60 images par seconde puis encodées en MP4 : elles restent parfaitement fluides même sur un ordinateur modeste, qui met simplement plus de temps à les produire. Laissez l'onglet au premier plan pendant le rendu. Sur un navigateur trop ancien pour cette méthode, l'appli filme en temps réel.
 - **Tourner en vertical.** Le bouton « Format vertical 9:16 » recadre l'écran comme un reel Instagram ou TikTok : on voit exactement ce qui sera filmé. Les photos sortent alors en 2160×3840 et les vidéos en 1080×1920, avec la signature en haut, hors de la zone que couvrent les boutons des applis.
 - **Démonter le « vortex ».** Une vidéo virale montre les planètes traîner derrière le Soleil comme une comète. Le bouton « Comparer au vortex » affiche cette version à côté de la vraie : une hélice, avec des orbites inclinées d'environ 60° sur la trajectoire du Soleil.
 - **Le vrai ciel en fond.** Derrière les planètes, le panorama photographique de la Voie lactée par l'ESO, placé à sa vraie position. Par-dessus, 24 723 étoiles réelles du catalogue HYG, chacune avec sa couleur et son éclat. Sirius, Bételgeuse ou Véga sont là où on les voit depuis la Terre.
 - **Les constellations.** Un bouton les affiche avec leurs noms en français. En touchant une étoile, on obtient sa fiche : distance en années-lumière, type spectral, température, et depuis combien de temps sa lumière voyage.
 - **Plonger dans la galaxie.** La Voie lactée est construite d'après la carte de la NASA et de l'ESO (R. Hurt) : bras, barre, bandes de poussière, bulbe en forme de cacahuète vu par la tranche. On touche « Soleil » et on descend jusqu'aux planètes, qui le suivent en hélice, au milieu des vraies étoiles voisines en 3D.
+- **Sortir de la galaxie.** L'onglet « Groupe local » montre nos voisines à leur vraie place et à l'échelle : Andromède à 2,5 millions d'années-lumière, la galaxie du Triangle, les deux Nuages de Magellan, et les halos de matière noire. On avance jusqu'à 10 milliards d'années dans le futur. Le bouton « Scénario » bascule entre deux avenirs. Dans **Collision**, Andromède frôle la Voie lactée vers 4,8 milliards d'années, repart, revient, et les deux fusionnent en une grande galaxie elliptique vers 7 milliards d'années. Dans **Frôlement**, elle passe à environ 570 000 années-lumière et repart. Une étude de 2025 (Sawala et al., *Nature Astronomy*) estime qu'on a à peu près une chance sur deux pour chacun.
 - **Plein écran.** Un petit bouton rond, en bas à droite, masque le pupitre (touche `H` au clavier) pour ne garder que le ciel.
 - **Monter à bord.** Avec la « Caméra embarquée », on accompagne le Soleil pendant son tour de galaxie : les planètes au premier plan, le cœur de la Voie lactée en fond, et la caméra qui tourne avec la trajectoire.
 
@@ -53,6 +54,15 @@ Pour que tout tienne à l'écran, il a fallu tricher sur certaines échelles. Vo
 | Plan des orbites incliné d'environ 60° sur le plan galactique | Oscillation verticale du Soleil exagérée ×10 |
 | Position des étoiles et des constellations (catalogue HYG, écart mesuré ≤ 0,2° depuis Paris) | Étoiles voisines en 3D espacées ×20 autour du système solaire |
 | Orientation du plan galactique (matrice officielle équatorial → galactique) | Étoiles de la galaxie tirées de l'illustration de R. Hurt, pas d'un relevé |
+| Groupe local : positions, distances et vitesses mesurées d'Andromède, M33 et des Nuages de Magellan ; inclinaison des disques d'Andromède et de M33 | Andromède et M33 dessinées avec l'image de la Voie lactée, teintée et redimensionnée |
+| Gravité entre les cinq galaxies et freinage dans les halos de matière noire (friction dynamique de Chandrasekhar), calculés en direct | Les deux scénarios sont des choix, pris dans les marges d'erreur publiées : ce ne sont pas des prédictions |
+| Échelle réelle des galaxies et des distances dans le Groupe local | Galaxies rigides : pas de traînées d'étoiles arrachées pendant les passages |
+
+**Les deux scénarios du Groupe local.** Tout dépend de la vitesse de côté d'Andromède, mal connue.
+- **Collision** reprend la mesure de Hubble (17 km/s, van der Marel et al. 2012), avec Andromède à 1,5 × 10¹² masses solaires et le Grand Nuage à 1 × 10¹¹.
+- **Frôlement** prend 80 km/s, dans la fourchette de Gaia (57 +35/−31 km/s, van der Marel et al. 2019), avec Andromède à 1 × 10¹² et un Grand Nuage plus lourd, à 1,8 × 10¹¹ (mesures par les courants d'étoiles : 1,4 à 1,9 × 10¹¹).
+
+Données de départ : distance d'Andromède 770 kpc, vitesse d'approche 110 km/s, vitesses 3D d'Andromède et M33 d'après Gaia DR3 (Wu et al. 2025), Nuages de Magellan d'après Kallivayalil et al. 2013, Voie lactée à 1 × 10¹² masses solaires.
 
 Les étoiles du ciel sont réelles. Les 220 000 étoiles de la galaxie vue de loin suivent la carte de R. Hurt, faite d'après les relevés Spitzer et VISTA : la forme est juste, les étoiles prises une à une ne le sont pas.
 
@@ -93,9 +103,11 @@ L'état tient dans l'ancre de l'adresse, par exemple :
 
 | Clé | Rôle |
 |---|---|
-| `v` | vue : `sol`, `hel` ou `gal` |
+| `v` | vue : `sol`, `hel`, `gal` ou `lg` |
 | `t` | date et heure UTC |
 | `tg` | temps galactique, en millions d'années (vue `gal`) |
+| `lt` | temps dans le futur, en milliards d'années (vue `lg`) |
+| `sc` | scénario du Groupe local : `fusion` ou `frole` |
 | `f` | astre suivi : `sun`, `terre`, `lune`, `jupiter`… |
 | `c` | caméra : distance, angle vertical, angle horizontal |
 | `s` | position du curseur de vitesse (0 à 100) |
@@ -115,6 +127,7 @@ L'état tient dans l'ancre de l'adresse, par exemple :
 
 ## Idées pour la suite
 
+- Queues de marée dans la collision Voie lactée–Andromède (quelques milliers d'étoiles simulées par galaxie)
 - Diffusion atmosphérique physique (ciel bleu, couchers de soleil)
 - Éphémérides JPL pour les dates très anciennes
 - Version intégrable en une ligne (`<iframe>` ou composant web)

@@ -25,6 +25,7 @@ h1{font:600 24px/1.05 'Space Grotesk',sans-serif;margin:0}
 .tabs button{flex:none;min-height:40px;padding:0 16px;border-radius:999px;border:0;background:none;color:var(--mute);font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;white-space:nowrap}
 .tabs button.on{background:var(--ink);color:#0a0e1c}
 #labels{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+#bodies[hidden],#lgchips[hidden]{display:none}
 #co{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 /* Cadre vertical 9:16 : la scène se resserre au centre, ce qu'on voit est ce qui sera filmé */
 body.v916 #c,body.v916 #labels,body.v916 #co{left:50%;right:auto;width:min(100vw,calc(100vh * 9 / 16));transform:translateX(-50%)}
@@ -134,6 +135,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
     <button data-m="sol" class="on">Système solaire</button>
     <button data-m="hel">Hélices</button>
     <button data-m="gal">Voie lactée</button>
+    <button data-m="lg">Groupe local</button>
   </nav>
 </header>
 <aside id="card" hidden><button id="close" aria-label="Revenir à la vue d'ensemble">×</button><h2 id="cname"></h2><dl id="cfacts"></dl><p id="cnote"></p><div id="cmove" hidden><button data-mv="orb" aria-pressed="true">Orbite</button><button data-mv="rot" aria-pressed="false">Rotation</button></div></aside>
@@ -151,6 +153,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
         <button class="chip" id="now">Aujourd’hui</button>
       </div>
       <label class="sl" id="vrow" hidden><span>Avance du Soleil : <b id="vv"></b></span><input id="v" type="range" min="0" max="100" value="26"></label>
+      <label class="sl" id="lrow" hidden><span>Dans le futur : <b id="lv"></b></span><input id="lt" type="range" min="0" max="1000" value="0" aria-label="Avancer dans le futur, jusqu’à 10 milliards d’années"></label>
       <label class="sl" id="prow" hidden><span>Rotation des planètes : <b id="pv"></b></span><input id="pp" type="range" min="0" max="100" value="75"></label>
     </div>
     <div class="sec" data-s="aff" hidden>
@@ -184,6 +187,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
   </div>
   <div class="acts" id="acts">
     <button class="chip key" id="tour">Visite guidée</button>
+    <button class="chip" id="scen" hidden>Scénario : Collision</button>
+    <button class="chip" id="halos" hidden aria-pressed="true">Halos de matière noire</button>
     <button class="chip key" id="chase" hidden>Caméra embarquée</button>
     <button class="chip key" id="dive" hidden>Plonger vers le Soleil</button>
     <button class="chip key" id="vortex" hidden>Comparer au « vortex »</button>
@@ -747,7 +752,7 @@ const M_SKY=new THREE.Matrix3().set(.997996934,.056107605,-.029224236, -.0555528
 const sky=new THREE.Mesh(new THREE.SphereGeometry(1,64,32),new THREE.ShaderMaterial({vertexShader:SKY_V,fragmentShader:SKY_F,side:THREE.BackSide,depthWrite:false,
  uniforms:{uSky:{value:null},uW2G:{value:new THREE.Matrix3()},uInt:{value:.42}}}));
 sky.scale.setScalar(2e6);sky.renderOrder=-3;sky.frustumCulled=false;sky.visible=false;scene.add(sky);
-{const tl=new THREE.TextureLoader();tl.load('tex/sky_2k.jpg',t=>{t.anisotropy=4;sky.material.uniforms.uSky.value=t;sky.visible=mode!=='gal';
+{const tl=new THREE.TextureLoader();tl.load('tex/sky_2k.jpg',t=>{t.anisotropy=4;sky.material.uniforms.uSky.value=t;sky.visible=mode!=='gal'&&mode!=='lg';
  if(!isMobile)tl.load('tex/sky_4k.jpg',t4=>{t4.anisotropy=8;sky.material.uniforms.uSky.value=t4;t.dispose();});});}
 const skyG=new THREE.Group();skyG.renderOrder=-2;scene.add(skyG);            // ciel lointain, centré sur la caméra
 const nearG=new THREE.Group();nearG.visible=false;scene.add(nearG);          // voisinage stellaire 3D (vue Voie lactée)
@@ -776,7 +781,7 @@ fetch('data/constellations.json').then(r=>r.json()).then(c=>{const P=[];c.lines.
 // direction de l'apex solaire (l=56°, b=23°) dans le repère local
 const apexL=(()=>{const l=56*D,b=23*D,g=new THREE.Vector3(Math.cos(b)*Math.cos(l),Math.cos(b)*Math.sin(l),Math.sin(b));return g.applyMatrix3(M_LG.clone().transpose());})();
 const _m4=new THREE.Matrix4(),_qi=new THREE.Quaternion(),_ap=new THREE.Vector3();
-function updateSky(){const gal=mode==='gal';
+function updateSky(){const gal=mode==='gal'||mode==='lg';   // hors du système solaire : fond d'étoiles lointaines, pas le ciel vu de la Terre
  sky.visible=!gal&&!!sky.material.uniforms.uSky.value;stars.visible=gal;skyG.visible=!gal;
  if(!gal){sky.position.copy(camera.position);_qi.copy(system.quaternion).invert();_m4.makeRotationFromQuaternion(_qi);
   sky.material.uniforms.uW2G.value.setFromMatrix4(_m4).premultiply(M_SKY);
@@ -790,7 +795,7 @@ function showStar(o){const c=$('#card');c.hidden=false;$('#cname').textContent=o
  $('#cfacts').innerHTML='';f.forEach(([k,v])=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;$('#cfacts').append(dt,dd);});
  $('#cnote').textContent=(o.con?'Constellation : '+o.con+'. ':'')+(o.d<999?'Sa lumière que vous voyez est partie il y a '+(ly<2?fmt(ly*12,0)+' mois':fmt(Math.round(ly),0)+' ans')+'.':'');
  bodies.forEach(x=>x.chip.classList.remove('sel'));}
-function pickStar(x,y){if(!SKY.ready||mode==='gal')return false;const w=W2(),h=H2();let best=null,bs=1e9;
+function pickStar(x,y){if(!SKY.ready||mode==='gal'||mode==='lg')return false;const w=W2(),h=H2();let best=null,bs=1e9;
  SKY.names.forEach(o=>{skyDir(o.dir,tmp);const pr=tmp.project(camera);if(pr.z>1)return;const d=Math.hypot((pr.x*.5+.5)*w-x,(-pr.y*.5+.5)*h-y);if(d>16)return;const sc=d+o.mag*3;if(sc<bs){bs=sc;best=o;}});
  if(best){focus=null;showStar(best);return true;}return false;}
 
@@ -841,24 +846,24 @@ const galaxy=new THREE.Group();scene.add(galaxy);
 const GIMG={S:31.5,cx:1923/3840,cy:1913/3840};
 const galDisc=(()=>{const g=new THREE.PlaneGeometry(GIMG.S,GIMG.S,1,1);g.rotateX(-Math.PI/2);
  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
-  uniforms:{uTex:{value:null},uInt:{value:.5}},
+  uniforms:{uTex:{value:null},uInt:{value:.5},uTint:{value:new THREE.Color(1,1,1)}},
   vertexShader:`
 #include <common>
 #include <logdepthbuf_pars_vertex>
-varying vec2 vP;varying vec3 vW;
-void main(){vP=position.xz;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;
+varying vec2 vP;varying vec3 vW;varying vec3 vN;
+void main(){vP=position.xz;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize((modelMatrix*vec4(0.,1.,0.,0.)).xyz);gl_Position=projectionMatrix*viewMatrix*w;
 #include <logdepthbuf_vertex>
 }`,fragmentShader:`
 #include <common>
 #include <logdepthbuf_pars_fragment>
-uniform sampler2D uTex;uniform float uInt;varying vec2 vP;varying vec3 vW;
+uniform sampler2D uTex;uniform float uInt;uniform vec3 uTint;varying vec2 vP;varying vec3 vW;varying vec3 vN;
 void main(){
 #include <logdepthbuf_fragment>
  vec2 uv=vec2(${GIMG.cx.toFixed(5)}+vP.y/${GIMG.S.toFixed(1)},1.-(${GIMG.cy.toFixed(5)}+vP.x/${GIMG.S.toFixed(1)}));
  vec3 c=texture2D(uTex,uv).rgb;c=pow(c,vec3(2.2));
- vec3 vd=cameraPosition-vW;float dist=length(vd);float face=smoothstep(.04,.45,abs(vd.y)/dist);
+ vec3 vd=cameraPosition-vW;float dist=length(vd);float face=smoothstep(.04,.45,abs(dot(vd,vN))/dist);
  float far=smoothstep(600.,4000.,dist);
- gl_FragColor=vec4(c*uInt*face*far,1.);
+ gl_FragColor=vec4(c*uTint*uInt*face*far,1.);
 }`});
  const d=new THREE.Mesh(g,m);d.scale.setScalar(KPC);d.renderOrder=0;d.frustumCulled=false;d.visible=false;galaxy.add(d);return d;})();
 function buildGalaxyFromImage(img){
@@ -909,7 +914,7 @@ function sunGal(t,out){const a=PHI0-OMS*t;return out.set(RSUN*KPC*Math.cos(a),.7
 /* ================= État ================= */
 const J2000=Date.UTC(2000,0,1,12),YR=365.25*864e5;
 let mode='sol',playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,simT=(Date.now()-J2000)/YR,tg=0,tRef=simT;
-const spX={sol:45,hel:62,gal:79,galpl:75};let vX=26;
+const spX={sol:45,hel:62,gal:79,galpl:75,lg:62};let vX=26;
 const st={labels:true,orbits:true,giants:true,cons:false},giantsDef={sol:true,hel:false,gal:true};
 const yrsPerSec=x=>(1/8766)*Math.pow(175320,x/100);
 let live=false;
@@ -917,7 +922,7 @@ const plSpeed=()=>live&&mode!=='gal'?1/(365.25*86400):yrsPerSec(mode==='gal'?spX
 const galSpeed=()=>.01*Math.pow(10000,spX.gal/100);
 const vPct=()=>.5*Math.pow(200,vX/100);
 const vel=()=>vPct()/100*48.5*AU;
-const VIEW={sol:{pos:[0,430,820],min:20,max:6000},hel:{pos:[-420,260,620],min:20,max:12000},gal:{pos:[0,26000,22000],min:.05,max:80000}};
+const VIEW={sol:{pos:[0,430,820],min:20,max:6000},hel:{pos:[-420,260,620],min:20,max:12000},gal:{pos:[0,26000,22000],min:.05,max:80000},lg:{pos:[-.82e6,.56e6,.5e6],min:3000,max:8e6}};
 let focus=null,fly=null,chase=false,chaseInit=false,zoomGoal=null,tour=null,v916=false;
 let vclock=null;const clk=()=>vclock===null?performance.now():vclock;   // horloge virtuelle pendant un rendu image par image
 // Zoom molette progressif : petits pas, glissement amorti (le pincement reste géré par OrbitControls, adouci)
@@ -943,26 +948,209 @@ bodies.forEach(b=>{const e=document.createElement('button');e.className='lb'+(b.
  e.addEventListener('click',()=>select(b.id));labelsEl.appendChild(e);b.el=e;});
 extras.forEach(x=>{const e=document.createElement('div');e.className='lb '+x.cls;e.innerHTML='<i></i><span></span>';e.lastChild.textContent=x.text;labelsEl.appendChild(e);x.el=e;});
 
+/* ================= Groupe local : moteur de trajectoires =================
+   Unités : kpc, km/s, masses en M☉ ; temps en kpc/(km/s) = 0,9778 milliard d'années. */
+const LG = (() => {
+  const G = 4.30091e-6, GYR = 1 / 0.97779, D = Math.PI / 180;
+  // Équatorial (ICRS) → galactique
+  const RQ = [[-0.0548755604, -0.8734370902, -0.4838350155], [0.4941094279, -0.4448296300, 0.7469822445], [-0.8676661490, -0.1980763734, 0.4559837762]];
+  const eq2gal = v => RQ.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+  const RSUN = 8.2;
+  // Repère galactocentrique « astropy » : X du Soleil vers le centre, Y sens de rotation, Z pôle nord galactique ; Soleil en X = −8,2.
+  function lbd(l, b, d) { l *= D; b *= D; return [d * Math.cos(b) * Math.cos(l) - RSUN, d * Math.cos(b) * Math.sin(l), d * Math.sin(b)]; }
+  function radec(a, d) { a *= D; d *= D; return [Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)]; }
+  // Normale d'un disque vu depuis la Terre : ascension droite, déclinaison, angle de position du grand axe, inclinaison
+  function diskNormal(ra, dec, pa, inc) {
+    const a = ra * D, d = dec * D, p = pa * D, i = inc * D;
+    const n = radec(ra, dec), N = [-Math.sin(d) * Math.cos(a), -Math.sin(d) * Math.sin(a), Math.cos(d)], E = [-Math.sin(a), Math.cos(a), 0];
+    const minor = [0, 1, 2].map(k => -Math.sin(p) * N[k] + Math.cos(p) * E[k]);           // petit axe sur le ciel (perpendiculaire au grand axe)
+    const nrm = [0, 1, 2].map(k => Math.cos(i) * n[k] + Math.sin(i) * minor[k]);
+    return eq2gal(nrm);                                                                      // composantes (x vers le centre, y rotation, z pôle) : mêmes axes que astropy
+  }
+  // Galaxies : position (l, b, distance kpc), vitesse galactocentrique (km/s, repère astropy), masse, rayon de Plummer du halo (kpc)
+  const BASE = [
+    { id: 'mw', pos: [0, 0, 0], vel: [0, 0, 0], M: 1.0e12, a: 40 },
+    { id: 'm31', l: 121.17, b: -21.57, d: 770, M: 1.5e12, a: 45 },
+    { id: 'm33', l: 133.61, b: -31.33, d: 840, vel: [-50.3, 76.3, 215.4], M: 1.5e11, a: 15 },
+    { id: 'lmc', l: 280.47, b: -32.89, d: 50, vel: [-57, -226, 221], M: 1.4e11, a: 10 },
+    { id: 'smc', l: 302.80, b: -44.30, d: 62, vel: [19, -153, 153], M: 6.5e9, a: 3 }];
+  // Vitesse de M31 : 110 km/s d'approche + une vitesse latérale vt, dans la direction de la mesure Gaia DR3 (Wu et al. 2025)
+  function m31vel(p, vt) {
+    const r = Math.hypot(...p), u = p.map(x => x / r), g = [24.1, -107.9, 38.8], gr = g[0] * u[0] + g[1] * u[1] + g[2] * u[2];
+    const t = g.map((x, k) => x - gr * u[k]), tn = Math.hypot(...t);
+    return u.map((x, k) => -110 * x + vt * t[k] / tn);
+  }
+  // Deux scénarios, chacun dans les marges d'erreur publiées
+  const SCEN = {
+    fusion: { vt: 17, mLMC: 1.0e11, m31: 1.5e12, label: 'Collision' },   // vitesse latérale de Hubble (van der Marel 2012), M31 à 1,5 × 10¹² M☉
+    frole: { vt: 80, mLMC: 1.8e11, m31: 1.0e12, label: 'Frôlement' }     // Gaia 57 (+35/−31) km/s → 80 ; M31 au bas de 1–2 × 10¹² ; Grand Nuage massif (1,4–1,9 × 10¹¹)
+  };
+  const HALO = { mw: 25, m31: 30, m33: 10, lmc: 8, smc: 3 }, DF = { scale: 6, lnL: 3 }, MERGE = { r: 15, v: 80 };
+  function bodiesFor(s) {
+    const S = SCEN[s];
+    return BASE.map(g => {
+      const p = g.pos ? g.pos.slice() : lbd(g.l, g.b, g.d);
+      let v = g.id === 'm31' ? m31vel(p, S.vt) : g.vel.slice();
+      // M33 : on garde sa vitesse relative à M31 mesurée dans la même étude (Wu et al. 2025), ajoutée à la vitesse de M31 du scénario
+      if (g.id === 'm33') { const m31 = m31vel(lbd(121.17, -21.57, 770), S.vt); v = v.map((x, k) => m31[k] + x - [24.1, -107.9, 38.8][k]); }
+      const M = g.id === 'lmc' ? S.mLMC : g.id === 'm31' ? S.m31 : g.M;
+      return { id: g.id, p, v, M, a: HALO[g.id], alive: true };
+    });
+  }
+  // Densité de Plummer et friction dynamique de Chandrasekhar (ln Λ = 3), σ tiré de la vitesse circulaire du hôte
+  const rho = (M, a, r) => 3 * M / (4 * Math.PI * a * a * a) * Math.pow(1 + r * r / (a * a), -2.5);
+  function erf(x) { const t = 1 / (1 + .3275911 * x); return 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-x * x); }
+  let KMAX = Infinity;
+  function acc(B, out) {
+    for (const o of out) o.fill(0);
+    for (let i = 0; i < B.length; i++) for (let j = 0; j < B.length; j++) {
+      if (i === j || !B[i].alive || !B[j].alive) continue;
+      const bi = B[i], bj = B[j];
+      const dx = bj.p[0] - bi.p[0], dy = bj.p[1] - bi.p[1], dz = bj.p[2] - bi.p[2], r2 = dx * dx + dy * dy + dz * dz, r = Math.sqrt(r2);
+      const a2 = bj.a * bj.a + bi.a * bi.a, f = G * bj.M / Math.pow(r2 + a2, 1.5);   // adoucissement symétrique : action = réaction
+      out[i][0] += f * dx; out[i][1] += f * dy; out[i][2] += f * dz;
+      // friction : i (le plus léger) traverse le halo de j (le plus lourd)
+      if (bi.M < bj.M) {
+        const vx = bi.v[0] - bj.v[0], vy = bi.v[1] - bj.v[1], vz = bi.v[2] - bj.v[2], v = Math.hypot(vx, vy, vz) + 1e-6;
+        const sig = Math.sqrt(G * bj.M * r2 / Math.pow(r2 + a2, 1.5)) / Math.SQRT2 + 1, X = v / (Math.SQRT2 * sig);
+        // terme de Chandrasekhar : série exacte aux petites vitesses (évite de diviser une erreur d'arrondi par v³)
+        const C = X < 0.05 ? 4 / (3 * Math.sqrt(Math.PI)) * X * X * X : erf(X) - 2 * X / Math.sqrt(Math.PI) * Math.exp(-X * X);
+        const k = Math.min(4 * Math.PI * G * G * bi.M * rho(bj.M, bj.a * DF.scale, r) * DF.lnL / (v * v * v) * C, KMAX);   // le halo qui freine s'étend bien au-delà du cœur
+        out[i][0] -= k * vx; out[i][1] -= k * vy; out[i][2] -= k * vz;
+        const q = bi.M / bj.M; out[j][0] += q * k * vx; out[j][1] += q * k * vy; out[j][2] += q * k * vz;   // quantité de mouvement conservée
+      }
+    }
+  }
+  /* Intègre de maintenant à tmax (milliards d'années), saute-mouton, pas de 0,5 Ma ; un échantillon tous les 10 Ma.
+     Fusion : deux galaxies à moins de 12 kpc avec une vitesse relative < 60 km/s ne font plus qu'une. */
+  function run(s, tmax = 10) {
+    const B = bodiesFor(s);
+    { const Mt = B.reduce((m, b) => m + b.M, 0); for (let k = 0; k < 3; k++) { const P = B.reduce((m, b) => m + b.M * b.v[k], 0) / Mt; B.forEach(b => b.v[k] -= P); } }
+    const n = B.length, dt = 0.0005 * GYR, steps = Math.round(tmax / 0.0005), every = 20;
+    KMAX = 0.5 / dt;                  // la friction ne peut pas retirer plus de la moitié de la vitesse relative en un pas
+    const A = B.map(() => [0, 0, 0]), track = B.map(() => []), merges = [];
+    const mergedInto = B.map(() => -1);
+    acc(B, A);
+    for (let st = 0; st <= steps; st++) {
+      if (st % every === 0) B.forEach((b, i) => { const h = mergedInto[i] >= 0 ? B[mergedInto[i]] : b; track[i].push(h.p[0], h.p[1], h.p[2]); });
+      for (let i = 0; i < n; i++) if (B[i].alive) for (let k = 0; k < 3; k++) { B[i].v[k] += A[i][k] * dt / 2; B[i].p[k] += B[i].v[k] * dt; }
+      acc(B, A);
+      for (let i = 0; i < n; i++) if (B[i].alive) for (let k = 0; k < 3; k++) B[i].v[k] += A[i][k] * dt / 2;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        if (i === j || !B[i].alive || !B[j].alive || B[i].M > B[j].M) continue;
+        const r = Math.hypot(B[i].p[0] - B[j].p[0], B[i].p[1] - B[j].p[1], B[i].p[2] - B[j].p[2]);
+        const v = Math.hypot(B[i].v[0] - B[j].v[0], B[i].v[1] - B[j].v[1], B[i].v[2] - B[j].v[2]);
+        if (r < MERGE.r && v < MERGE.v && B[i].M >= 1e11) {        // i fusionne dans j : centre de masse, quantité de mouvement conservée
+          const M = B[i].M + B[j].M;
+          for (let k = 0; k < 3; k++) { B[j].p[k] = (B[j].p[k] * B[j].M + B[i].p[k] * B[i].M) / M; B[j].v[k] = (B[j].v[k] * B[j].M + B[i].v[k] * B[i].M) / M; }
+          B[j].a = Math.cbrt(B[j].a ** 3 + B[i].a ** 3); B[j].M = M; B[i].alive = false;
+          for (let q = 0; q < n; q++) if (mergedInto[q] === i || q === i) mergedInto[q] = j;
+          merges.push({ t: st * 0.0005, a: B[i].id, b: B[j].id });
+        }
+      }
+    }
+    return { ids: B.map(b => b.id), track: track.map(t => Float32Array.from(t)), dtSample: 0.01, merges };
+  }
+  return { run, SCEN, HALO, DF, MERGE, diskNormal, lbd, bodiesFor };
+})();
+
+
 /* ================= Interface ================= */
 const INFO={
  sol:'Positions réelles à la date affichée, calculées à partir des orbites de Kepler. Les planètes sont à l’échelle entre elles ; le Soleil est réduit et les distances compressées. Touchez un astre pour vous en approcher, zoomez jusqu’à la surface.',
  hel:'Le Soleil file à environ 230 km/s autour du centre de la galaxie et emmène les planètes : elles tracent des hélices. Le plan de leurs orbites est incliné d’environ 60° sur le plan galactique.',
+ lg:'La Voie lactée, Andromède, la galaxie du Triangle et les Nuages de Magellan, à leur vraie place et à l’échelle. Andromède fonce vers nous à 110 km/s, mais sa vitesse de côté est mal connue : selon sa valeur, les deux galaxies fusionnent ou se frôlent. Les deux scénarios sont calculés en direct (gravité et freinage dans les halos de matière noire), avec des valeurs prises dans les marges d’erreur publiées. Les galaxies restent rigides : pas de traînées d’étoiles arrachées.',
  gal:'Environ 200 000 étoiles, une barre centrale, quatre bras et des bandes de poussière. Le Soleil est à 26 000 années-lumière du centre et fait un tour en 230 millions d’années. Le système solaire est agrandi des millions de fois pour rester visible. Touchez « Soleil » pour plonger : les traînées montrent les planètes qui suivent le Soleil en hélice. Elles ont leur propre horloge, sinon elles paraîtraient figées à l’échelle de la galaxie.'};
 const bodiesEl=$('#bodies');
 const chipAll=document.createElement('button');chipAll.className='chip sel';chipAll.textContent='Vue d’ensemble';chipAll.addEventListener('click',()=>select(null));bodiesEl.appendChild(chipAll);
 bodies.forEach(b=>{const c=document.createElement('button');c.className='chip';c.textContent=b.name;c.addEventListener('click',()=>select(b.id));bodiesEl.appendChild(c);b.chip=c;});
+/* ================= Groupe local : la vue =================
+   Échelle réelle : 1 kpc = KPC unités, comme la vue Voie lactée. Repère du moteur (astropy : X vers le centre galactique depuis le Soleil,
+   Y sens de rotation, Z pôle nord galactique) → repère de la scène : (−X, Z, Y). Le Soleil est donc en +x, comme dans la vue Voie lactée. */
+const lgW=(x,y,z,o)=>o.set(-x*KPC,z*KPC,y*KPC);
+const LGRUN={};let lgScen='fusion',lgT=0,lgFocus=null,lgHalos=true;const lgPrev=new THREE.Vector3(),lgHas={v:false};
+function lgData(){return LGRUN[lgScen]||(LGRUN[lgScen]=LG.run(lgScen,10));}
+const LGG=[   // apparence : disque (taille relative à la Voie lactée, teinte, orientation) ou simple halo lumineux
+ {id:'mw',name:'Voie lactée',sub:'Notre galaxie · 100 000 années-lumière',disc:1,tint:[1,1,1],n:[0,1,0],glow:[1,.92,.8],gs:34,trail:'#8fb4ff',halo:300},
+ {id:'m31',name:'Andromède (M31)',sub:'À 2,5 millions d’années-lumière · approche à 110 km/s',disc:1.45,tint:[1.12,.98,.86],eq:[10.6847,41.2690,38,77],glow:[1,.85,.7],gs:44,trail:'#ffb547',halo:300},
+ {id:'m33',name:'Galaxie du Triangle (M33)',sub:'Satellite d’Andromède, en première approche',disc:.55,tint:[.8,.95,1.25],eq:[23.4621,30.6602,22,55],glow:[.8,.9,1],gs:16,trail:'#7fe0c0',halo:0},
+ {id:'lmc',name:'Grand Nuage de Magellan',sub:'Satellite de la Voie lactée · 321 km/s',disc:0,glow:[.85,.92,1],gs:12,trail:'#ff8fb4',halo:0},
+ {id:'smc',name:'Petit Nuage de Magellan',sub:'Satellite du Grand Nuage',disc:0,glow:[.85,.92,1],gs:5,trail:'#c99fd8',halo:0}];
+const lgGroup=new THREE.Group();lgGroup.visible=false;scene.add(lgGroup);
+const lgHaloTex=glowTex([[0,'rgba(140,160,255,.06)'],[.6,'rgba(120,140,255,.032)'],[.9,'rgba(110,130,255,.012)'],[1,'rgba(110,130,255,0)']]);
+const lgGlowTex=glowTex([[0,'rgba(255,255,255,1)'],[.12,'rgba(255,255,255,.55)'],[.4,'rgba(255,255,255,.12)'],[1,'rgba(255,255,255,0)']]);
+const lgN=new THREE.Vector3();
+LGG.forEach(g=>{const o=new THREE.Group();lgGroup.add(o);g.o=o;g.pos=new THREE.Vector3();
+ if(g.disc){const m=galDisc.material.clone();m.uniforms.uTex=galDisc.material.uniforms.uTex;   // même texture, partagée : elle se met à jour au chargement
+  m.uniforms.uTint.value=new THREE.Color(...g.tint);const d=new THREE.Mesh(galDisc.geometry,m);d.scale.setScalar(KPC*g.disc);d.frustumCulled=false;
+  if(g.eq){const n=LG.diskNormal(...g.eq);lgN.set(-n[0],n[2],n[1]).normalize();}else lgN.set(0,1,0);
+  d.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),lgN);o.add(d);g.d=d;}
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:lgGlowTex,color:new THREE.Color(...g.glow),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:g.disc?.55:.9}));
+ sp.scale.setScalar(g.gs*KPC);sp.renderOrder=3;o.add(sp);g.sp=sp;
+ if(g.halo){const h=new THREE.Sprite(new THREE.SpriteMaterial({map:lgHaloTex,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));h.scale.setScalar(2*g.halo*KPC);o.add(h);g.h=h;}
+ const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(1001*3),3));tg.setDrawRange(0,0);
+ g.tr=new THREE.Line(tg,new THREE.LineBasicMaterial({color:g.trail,transparent:true,opacity:.55,depthWrite:false}));g.tr.frustumCulled=false;lgGroup.add(g.tr);
+ g.x={id:'lg-'+g.id,text:g.name,cls:'x',pos:g.pos,m:'lg'};extras.push(g.x);
+ const e=document.createElement('div');e.className='lb x';e.innerHTML='<i></i><span></span>';e.lastChild.textContent=g.name.replace(/ \(.+\)/,'');labelsEl.appendChild(e);g.x.el=e;});
+// Galaxie née de la fusion : une grande elliptique, sans bras
+const lgRem=new THREE.Sprite(new THREE.SpriteMaterial({map:lgGlowTex,color:new THREE.Color(1,.86,.7),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0}));
+lgRem.scale.setScalar(60*KPC);lgGroup.add(lgRem);
+const lgRemX={id:'lg-rem',text:'Milkomède',cls:'x',pos:new THREE.Vector3(),m:'lg'};extras.push(lgRemX);
+{const e=document.createElement('div');e.className='lb x';e.innerHTML='<i></i><span></span>';e.lastChild.textContent='Milkomède';labelsEl.appendChild(e);lgRemX.el=e;}
+const lgById=Object.fromEntries(LGG.map(g=>[g.id,g]));
+function lgAt(i,t,o){const R=lgData(),T=R.track[i],n=T.length/3-1,f=clamp(t/R.dtSample,0,n),k=Math.min(Math.floor(f),n-1),u=f-k,j=3*k;
+ return lgW(T[j]+(T[j+3]-T[j])*u,T[j+1]+(T[j+4]-T[j+1])*u,T[j+2]+(T[j+5]-T[j+2])*u,o);}
+function lgMerge(){return lgData().merges.find(m=>(m.a==='mw'||m.b==='mw')&&(m.a==='m31'||m.b==='m31'));}
+function lgMid(o){return o.copy(lgById.mw.pos).add(lgById.m31.pos).multiplyScalar(.5);}
+function lgDistKpc(){return lgById.mw.pos.distanceTo(lgById.m31.pos)/KPC;}
+const _lgV=new THREE.Vector3();
+function updateLG(){
+ const R=lgData(),mg=lgMerge(),fade=mg?clamp((lgT-mg.t+.15)/.6,0,1):0;   // la fusion se fond en elliptique en ≈ 0,6 milliard d'années
+ LGG.forEach((g,i)=>{lgAt(i,lgT,g.pos);g.o.position.copy(g.pos);
+  const merged=R.merges.some(m=>m.a===g.id&&lgT>=m.t+.3)&&!(mg&&(g.id==='mw'||g.id==='m31'));
+  if(g.d)g.d.material.uniforms.uInt.value=.5*(g.id==='mw'||g.id==='m31'?1-fade:1)*(merged?0:1);
+  g.sp.material.opacity=(g.disc?.55:.9)*(g.id==='mw'||g.id==='m31'?1-fade:1)*(merged?0:1);
+  if(g.h){g.h.visible=lgHalos;const dc=camera.position.distanceTo(g.pos)/(g.halo*KPC);g.h.material.opacity=clamp((dc-.9)/.8,0,1);}   // vu de l'intérieur, le halo s'efface
+  // traînée : le chemin déjà parcouru
+  const T=R.track[i],k=Math.min(T.length/3-1,Math.floor(lgT/R.dtSample)),a=g.tr.geometry.attributes.position.array;
+  for(let q=0;q<=k;q++){lgW(T[3*q],T[3*q+1],T[3*q+2],_lgV);a[3*q]=_lgV.x;a[3*q+1]=_lgV.y;a[3*q+2]=_lgV.z;}
+  g.tr.geometry.attributes.position.needsUpdate=true;g.tr.geometry.setDrawRange(0,k+1);g.tr.visible=st.orbits&&!merged;
+  g.x.el.dataset.hide=(merged||(fade>.5&&(g.id==='mw'||g.id==='m31')))?'1':'';});
+ lgRem.position.copy(lgById.m31.pos);lgRem.material.opacity=.85*fade;lgRem.scale.setScalar((40+30*fade)*KPC);lgRemX.pos.copy(lgRem.position);lgRemX.el.dataset.hide=fade>.5?'':'1';
+ // la caméra suit la galaxie choisie, ou le milieu du couple Voie lactée–Andromède
+ if(!fly){const p=lgFocus?lgById[lgFocus].pos:lgMid(_lgV);if(lgHas.v){tmp.copy(p).sub(lgPrev);controls.target.add(tmp);camera.position.add(tmp);}lgPrev.copy(p);lgHas.v=true;}
+ else lgHas.v=false;}
+function lgSelect(id){
+ lgFocus=id||null;const g=id?lgById[id]:null;const tp=g?g.pos.clone():lgMid(new THREE.Vector3());
+ const dist=(g?(g.disc?g.disc*95:g.gs*9):1500)*KPC*(camera.aspect<1?1.5:1);
+ const dir0=camera.position.clone().sub(controls.target).normalize();
+ fly={t:0,fromT:controls.target.clone(),fromD:camera.position.distanceTo(controls.target),toD:dist,dir:g?dir0.clone():new THREE.Vector3(...VIEW.lg.pos).normalize(),dir0,fixed:tp};
+ document.querySelectorAll('#lgchips .chip').forEach(c=>c.classList.toggle('sel',(c.dataset.g||null)===lgFocus));
+ setCallout(g?{body:g.x,title:g.name,sub:g.sub,pos:o=>o.copy(g.pos),R:()=>(g.disc?g.disc*15:g.gs/2)*KPC}:null);}
+function setScen(s){lgScen=s;$('#scen').textContent='Scénario : '+LG.SCEN[s].label;$('#scen').classList.toggle('on',s==='frole');lgHas.v=false;}
+function setLgT(t){lgT=clamp(t,0,10);$('#lt').value=Math.round(lgT*100);}
+const lgRate=()=>.01*Math.pow(100,spX.lg/100);
+const lgFmt=t=>t<.995?fmt(Math.round(t*1000),0)+' millions d’années':fmt(t,1)+(t<1.95?' milliard':' milliards')+' d’années';   // milliards d'années par seconde, de 0,01 à 1
+$('#lt').addEventListener('input',e=>{setLgT(e.target.value/100);});
+$('#scen').addEventListener('click',()=>{setScen(lgScen==='fusion'?'frole':'fusion');toast(lgScen==='fusion'?'Collision : vitesse latérale de 17 km/s (Hubble). Fusion vers 7 milliards d’années':'Frôlement : vitesse latérale de 80 km/s (Gaia). Andromède passe à 160 kpc et repart');});
+$('#halos').addEventListener('click',()=>{lgHalos=!lgHalos;$('#halos').classList.toggle('on',lgHalos);$('#halos').setAttribute('aria-pressed',lgHalos);});
+{const box=document.createElement('div');box.className='bodies';box.id='lgchips';box.hidden=true;bodiesEl.after(box);
+ [[null,'Vue d’ensemble'],['mw','Voie lactée'],['m31','Andromède'],['m33','Triangle (M33)'],['lmc','Nuages de Magellan']].forEach(([id,t])=>{const c=document.createElement('button');c.className='chip'+(id?'':' sel');c.textContent=t;if(id)c.dataset.g=id;c.addEventListener('click',()=>lgSelect(id));box.appendChild(c);});}
+$('#halos').classList.add('on');
 function fmtSpeed(y){const h=y*8766;if(h<24)return fmt(h,h<10?1:0)+' h / s';const d=h/24;if(d<365)return fmt(d,d<10?1:0)+' j / s';return fmt(y,y<10?2:1)+(y>=2?' ans':' an')+' / s';}
-function updUI(){const g=galSpeed();$('#spv').textContent=live&&mode!=='gal'?'Temps réel · 1 s / s':mode==='gal'?(g<1?fmt(g*1000,0)+' 000 ans / s':fmt(g,1)+' millions d’années / s'):fmtSpeed(plSpeed());$('#pv').textContent=fmtSpeed(yrsPerSec(spX.galpl));
+function updUI(){const g=galSpeed();$('#spv').textContent=mode==='lg'?lgFmt(lgRate())+' / s':live&&mode!=='gal'?'Temps réel · 1 s / s':mode==='gal'?(g<1?fmt(g*1000,0)+' 000 ans / s':fmt(g,1)+' millions d’années / s'):fmtSpeed(plSpeed());$('#pv').textContent=fmtSpeed(yrsPerSec(spX.galpl));
  $('#vv').textContent=fmt(vPct(),1)+' % de la vitesse réelle';const pb=$('#play');pb.classList.toggle('paused',!playing);pb.setAttribute('aria-label',playing?'Pause':'Lecture');}
 let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>e.style.opacity=0,2600);}
 function setMode(m){mode=m;tgRef=tg;if(typeof resetTrail==='function')resetTrail();document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
- $('#vrow').hidden=m!=='hel';$('#prow').hidden=m!=='gal';$('#live').disabled=m==='gal';if(m==='gal'&&live){live=false;$('#live').classList.remove('on');}$('#sp').value=spX[m];$('#info').textContent=INFO[m];$('#dive').hidden=m!=='gal';$('#chase').hidden=m!=='gal';chase=false;$('#chase').classList.remove('on');$('#vortex').hidden=m!=='hel';vortexOn=false;$('#vortex').classList.remove('on');
+ $('#vrow').hidden=m!=='hel';$('#prow').hidden=m!=='gal';$('#lrow').hidden=m!=='lg';$('#scen').hidden=$('#halos').hidden=m!=='lg';$('#bodies').hidden=m==='lg';$('#lgchips').hidden=m!=='lg';
+ $('#live').disabled=m==='gal'||m==='lg';if((m==='gal'||m==='lg')&&live){live=false;$('#live').classList.remove('on');}$('#sp').value=spX[m];$('#info').textContent=INFO[m];$('#dive').hidden=m!=='gal';$('#chase').hidden=m!=='gal';chase=false;$('#chase').classList.remove('on');$('#vortex').hidden=m!=='hel';vortexOn=false;$('#vortex').classList.remove('on');
  st.giants=giantsDef[m];document.querySelectorAll('.chip[data-t]').forEach(b=>{b.classList.toggle('on',st[b.dataset.t]);b.hidden=m==='gal'&&(b.dataset.t==='giants'||b.dataset.t==='cons');b.setAttribute('aria-pressed',st[b.dataset.t]);});
  if(m==='hel')tRef=simT;
- grid.visible=arrow.visible=sunTrail.visible=m==='hel';trails.forEach(t=>t.visible=m!=='sol');galaxy.visible=m==='gal';
+ grid.visible=arrow.visible=sunTrail.visible=m==='hel';trails.forEach(t=>t.visible=m==='hel'||m==='gal');galaxy.visible=m==='gal';system.visible=m!=='lg';lgGroup.visible=m==='lg';
  focus=null;fly=null;placeSystem();scene.updateMatrixWorld();
  const v=VIEW[m];controls.target.set(0,0,0);if(m==='hel')controls.target.copy(system.position);
- camera.position.copy(controls.target).add(new THREE.Vector3(...v.pos).multiplyScalar(camera.aspect<1?1.7:1));bloom.strength=m==='gal'?.4:.8;controls.minDistance=v.min;controls.maxDistance=v.max;
+ if(m==='lg'){lgFocus=null;lgHas.v=false;updateLG();lgMid(controls.target);document.querySelectorAll('#lgchips .chip').forEach(c=>c.classList.toggle('sel',!c.dataset.g));}
+ camera.position.copy(controls.target).add(new THREE.Vector3(...v.pos).multiplyScalar(camera.aspect<1?1.7:1));bloom.strength=m==='gal'||m==='lg'?.4:.8;controls.minDistance=v.min;controls.maxDistance=v.max;
  showCard(null);setCallout(null);updUI();if(m==='gal'&&!tour)toast('Touchez « Soleil » pour plonger vers les planètes');requestAnimationFrame(()=>document.documentElement.style.setProperty('--ph',$('#panel').offsetHeight+'px'));}
 const wp=new THREE.Vector3(),tmp=new THREE.Vector3(),tmp2=new THREE.Vector3();
 function worldR(b){return b.R*system.scale.x;}
@@ -1051,7 +1239,7 @@ function openSec(k){document.querySelectorAll('.nav button').forEach(b=>{const o
  document.querySelectorAll('.sec').forEach(x=>x.hidden=x.dataset.s!==k);requestAnimationFrame(updPh);}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>openSec(b.getAttribute('aria-expanded')==='true'?null:b.dataset.s)));
 function stateHash(){const o=new URLSearchParams();o.set('v',mode);o.set('t',new Date(J2000+simT*YR).toISOString().slice(0,16));
- if(mode==='gal')o.set('tg',tg.toFixed(2));if(focus)o.set('f',focus.id);if(vortexOn)o.set('vx','1');if(chase)o.set('ch','1');if(live)o.set('live','1');if(st.cons)o.set('cn','1');o.set('s',String(spX[mode]));
+ if(mode==='gal')o.set('tg',tg.toFixed(2));if(mode==='lg'){o.set('lt',lgT.toFixed(2));o.set('sc',lgScen);}if(focus)o.set('f',focus.id);if(vortexOn)o.set('vx','1');if(chase)o.set('ch','1');if(live)o.set('live','1');if(st.cons)o.set('cn','1');o.set('s',String(spX[mode]));
  const sp=new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
  o.set('c',[+sp.radius.toPrecision(5),+sp.phi.toFixed(3),+sp.theta.toFixed(3)].join(','));return o.toString();}
 async function share(){const url=location.href.split('#')[0]+'#'+stateHash();
@@ -1060,7 +1248,8 @@ async function share(){const url=location.href.split('#')[0]+'#'+stateHash();
  try{await navigator.clipboard.writeText(url);toast('Lien copié : il rouvre exactement cette vue');}catch(e){toast('Copie impossible ici. Lien : '+url.slice(0,60)+'…');}}
 $('#share').addEventListener('click',share);
 function applyHash(){const h=location.hash.slice(1);if(!h.includes('='))return false;const o=new URLSearchParams(h);
- const v=o.get('v');if(!['sol','hel','gal'].includes(v))return false;
+ const v=o.get('v');if(!['sol','hel','gal','lg'].includes(v))return false;
+ if(v==='lg'){if(o.get('sc')==='frole')setScen('frole');const lt=parseFloat(o.get('lt'));if(isFinite(lt))setLgT(lt);}
  const t=Date.parse((o.get('t')||'')+(o.get('t')&&o.get('t').length<=16?':00Z':''));if(!isNaN(t))simT=(t-J2000)/YR;
  const g=parseFloat(o.get('tg'));if(isFinite(g))tg=g;const sx=parseFloat(o.get('s'));if(isFinite(sx))spX[v]=clamp(sx,0,100);
  if(o.get('cn')==='1')st.cons=true;setMode(v);if(o.get('vx')==='1'&&v==='hel')setVortex(true);if(o.get('live')==='1'&&v!=='gal')setLive(true);
@@ -1175,7 +1364,9 @@ const TOUR=[
  {m:'sol',sel:'saturne',title:'Saturne',sub:'Des anneaux épais de quelques dizaines de mètres',hold:4.5},
  {m:'gal',sel:null,here:true,title:'Nous sommes ici',sub:'À 26 000 années-lumière du centre de la galaxie',hold:4.5},
  {m:'gal',at:[0,0,0],dist:12000,dir:[.45,.62,.64],R:1100,title:'Bulbe galactique',sub:'Des milliards de vieilles étoiles',hold:4.5},
- {m:'gal',sel:'sun',title:'Le Soleil',sub:'Un tour de galaxie en 230 millions d’années',hold:5.5}];
+ {m:'gal',sel:'sun',title:'Le Soleil',sub:'Un tour de galaxie en 230 millions d’années',hold:5.5},
+ {m:'lg',lg:null,on:'m31',scen:'fusion',lgT:0,rate:.01,title:'Andromède',sub:'À 2,5 millions d’années-lumière, elle fonce vers nous à 110 km/s',hold:4.5},
+ {m:'lg',lg:null,on:'m31',rate:1,dist:1000,title:'Collision ?',sub:'Une chance sur deux d’ici 10 milliards d’années',hold:8.5}];
 /* Les attentes avancent avec les images rendues : la visite garde le même rythme à l'écran et dans un rendu image par image. */
 const waiters=[];const sleep=ms=>new Promise(r=>waiters.push({t:clk()+ms,r}));
 function wake(){const t=clk();for(let i=waiters.length-1;i>=0;i--)if(waiters[i].t<=t){waiters[i].r();waiters.splice(i,1);}}
@@ -1195,6 +1386,10 @@ async function runTour(film){
   if(s.at){focus=null;showCard(null);const t=new THREE.Vector3(...s.at),d=new THREE.Vector3(...s.dir).normalize();
    fly={t:0,fromT:controls.target.clone(),fromD:camera.position.distanceTo(controls.target),toD:s.dist*(camera.aspect<1?1.5:1),dir:d,dir0:camera.position.clone().sub(controls.target).normalize(),fixed:t};
    setCallout({title:s.title,sub:s.sub,pos:o=>o.copy(t),R:()=>s.R});}
+  else if(s.m==='lg'){if(s.scen)setScen(s.scen);if(s.lgT!==undefined)setLgT(s.lgT);
+   if(s.rate){spX.lg=clamp(100*Math.log(s.rate/.01)/Math.log(100),0,100);$('#sp').value=spX.lg;updUI();}
+   lgSelect(s.lg);if(s.dist&&fly)fly.toD=s.dist*KPC*(camera.aspect<1?1.5:1);
+   const g=lgById[s.on];setCallout({body:g.x,title:s.title,sub:s.sub,pos:o=>o.copy(g.pos),R:()=>g.disc*15*KPC});}
   else{select(s.sel);
    const b=s.sel?byId[s.sel]:s.on?byId[s.on]:null;
    if(s.here)setCallout({title:s.title,sub:s.sub,pos:o=>o.copy(uSun)});
@@ -1298,7 +1493,7 @@ function updateLabels(){
  const w=W2(),h=H2(),boxes=callout&&callout.box?[callout.box]:[];const camD=camera.position.distanceTo(uSun);
  const sysNear=mode!=='gal'||camD<384*SGAL*120;
  const list=[];
- bodies.forEach(b=>{b.vis=false;let show=st.labels;
+ bodies.forEach(b=>{b.vis=false;let show=st.labels&&mode!=='lg';
   if(b.kind==='planet')show=show&&b.pivot.visible&&sysNear;
   if(b.kind==='moon'){const pd=camera.position.distanceTo(b.par.mesh.getWorldPosition(tmp));show=show&&b.par.pivot.visible&&pd<worldR(b.par)*(b.par.id==='terre'?40:14);}
   b.mesh.getWorldPosition(wp);const pr=wp.clone().project(camera);
@@ -1307,9 +1502,9 @@ function updateLabels(){
   if(b.kind==='moon'&&!b.par.pivot.visible)b.vis=false;
   if(!(show&&b.vis)||b.spx>40){b.el.style.display='none';return;}
   list.push({el:b.el,x:b.sx,y:b.sy,off:Math.max(8,b.spx+6),pri:b.kind==='sun'?0:b.kind==='planet'?1:2});});
- extras.forEach(x=>{if(x.m!==mode||!st.labels||tour||(x.vx&&!vortexOn)||(x.ch&&!chase)){x.el.style.display='none';return;}const pr=x.pos.clone().project(camera);
+ extras.forEach(x=>{if(x.m!==mode||!st.labels||tour||x.el.dataset.hide||(x.vx&&!vortexOn)||(x.ch&&!chase)){x.el.style.display='none';return;}const pr=x.pos.clone().project(camera);
   if(pr.z>1){x.el.style.display='none';return;}list.push({el:x.el,x:(pr.x*.5+.5)*w,y:(-pr.y*.5+.5)*h,off:0,pri:x.vx?.5:3});});
- const skyOn=mode!=='gal'&&SKY.ready;
+ const skyOn=mode!=='gal'&&mode!=='lg'&&SKY.ready;
  SKY.names.forEach(o=>{if(!o.el)return;if(!skyOn||!st.labels||o.mag>(st.cons?2.3:1.6)){o.el.style.display='none';return;}const pr=skyDir(o.dir,tmp).project(camera);
   if(pr.z>1){o.el.style.display='none';return;}list.push({el:o.el,x:(pr.x*.5+.5)*w,y:(-pr.y*.5+.5)*h,off:20,pri:4+o.mag*.1});});
  SKY.cons.forEach(o=>{if(!skyOn||!st.cons){o.el.style.display='none';return;}const pr=skyDir(o.dir,tmp).project(camera);
@@ -1368,6 +1563,7 @@ function drawOverlay(){const w=W2(),h=H2(),k=Math.min(window.devicePixelRatio||1
 let lastRead='';
 function readout(){let t;
  if(mode==='gal')t='+'+fmt(tg,0)+' millions d’années · '+fmt(tg/230,2)+' tour';
+ else if(mode==='lg'){const mg=lgMerge(),dk=lgDistKpc();t=(lgT<.005?'Aujourd’hui':'+'+lgFmt(lgT))+' · '+(mg&&lgT>=mg.t?'Voie lactée et Andromède ont fusionné':'Andromède à '+(dk*3261.56<1e6?fmt(Math.round(dk*3.26156)*1000,0)+' années-lumière':fmt(dk*3261.56/1e6,1)+' million'+(dk*3261.56>=2e6?'s':'')+' d’années-lumière'));$('#lv').textContent=lgT<.005?'aujourd’hui':'+'+lgFmt(lgT);}
  else{const d=new Date(J2000+simT*YR),fast=plSpeed()>30/365;
   t=live?'● En direct · '+d.toLocaleString('fr-FR',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}):fast?d.toLocaleDateString('fr-FR',{month:'long',year:'numeric',timeZone:'UTC'}):d.toLocaleString('fr-FR',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'})+' UTC';}
  if(t!==lastRead){$('#read').textContent=t;lastRead=t;const di=$('#date');if(document.activeElement!==di)di.value=dateStr();}}
@@ -1379,8 +1575,9 @@ function tick(now){
  const rdt=Math.min(.25,(now-last)/1000),dt=Math.min(.05,rdt);last=now;
  if(live&&mode!=='gal'){simT=(Date.now()-J2000)/YR;}else if(playing){simT+=dt*plSpeed();}
  if(playing&&mode==='gal')tg+=dt*galSpeed();
+ if(playing&&mode==='lg'){setLgT(lgT+dt*lgRate());if(lgT>=10&&!tour){playing=false;updUI();}}
  placeSystem();updateBodies();updateFocusTrail();
- if(mode==='hel'){updateTrails();}updateVortex();if(mode==='gal'){updateGalaxy();updateGalTrails();}
+ if(mode==='hel'){updateTrails();}updateVortex();if(mode==='gal'){updateGalaxy();updateGalTrails();}if(mode==='lg')updateLG();
  scene.updateMatrixWorld();updateUniforms();followFocus(rdt);applyZoom(rdt);updateMarks();
  if(!fly)controls.update();
  if(chase&&chaseInit&&!fly){gBasis();toLocalG(tmp.copy(camera.position).sub(controls.target),chaseLocal);}
@@ -1392,7 +1589,7 @@ function tick(now){
 const ro=new ResizeObserver(resize);ro.observe(cv);resize();
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();$('#err').hidden=false;$('#err').firstElementChild.textContent='Le contexte WebGL a été perdu. Rechargez la page.';});
 if(!applyHash())setMode('sol');updUI();if(innerWidth>=900)openSec('astres');requestAnimationFrame(frame);
-window.__sim={tick,filmVideo,get off(){return off},runTour,stopTour,setV916,get tour(){return tour},get fadeA(){return fadeA},get callout(){return callout},setLive,openSec,get live(){return live},get chase(){return chase},extras,select,setMode,setVortex,stateHash,snap4k,get simT(){return simT},set simT(v){simT=v},camera,controls,bodies};
+window.__sim={setLgT,setScen,lgSelect,get lgT(){return lgT},tick,filmVideo,get off(){return off},runTour,stopTour,setV916,get tour(){return tour},get fadeA(){return fadeA},get callout(){return callout},setLive,openSec,get live(){return live},get chase(){return chase},extras,select,setMode,setVortex,stateHash,snap4k,get simT(){return simT},set simT(v){simT=v},camera,controls,bodies};
 }
 </script>
 </body>
