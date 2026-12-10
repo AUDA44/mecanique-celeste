@@ -24,7 +24,7 @@ On commence au sol de la Lune, on prend du recul jusqu'au système solaire, puis
 - **Le vrai ciel en fond.** Derrière les planètes, le panorama photographique de la Voie lactée par l'ESO, placé à sa vraie position. Par-dessus, 24 723 étoiles réelles du catalogue HYG, chacune avec sa couleur et son éclat. Sirius, Bételgeuse ou Véga sont là où on les voit depuis la Terre.
 - **Les constellations.** Un bouton les affiche avec leurs noms en français. En touchant une étoile, on obtient sa fiche : distance en années-lumière, type spectral, température, et depuis combien de temps sa lumière voyage.
 - **Plonger dans la galaxie.** La Voie lactée est construite d'après la carte de la NASA et de l'ESO (R. Hurt) : bras, barre, bandes de poussière, bulbe en forme de cacahuète vu par la tranche. On touche « Soleil » et on descend jusqu'aux planètes, qui le suivent en hélice, au milieu des vraies étoiles voisines en 3D.
-- **Sortir de la galaxie.** L'onglet « Groupe local » montre nos voisines à leur vraie place et à l'échelle : Andromède à 2,5 millions d'années-lumière, la galaxie du Triangle, les deux Nuages de Magellan, et les halos de matière noire. On avance jusqu'à 10 milliards d'années dans le futur. Le bouton « Scénario » bascule entre deux avenirs. Dans **Collision**, Andromède frôle la Voie lactée vers 4,8 milliards d'années, repart, revient, et les deux fusionnent en une grande galaxie elliptique vers 7 milliards d'années. Dans **Frôlement**, elle passe à environ 570 000 années-lumière et repart. Une étude de 2025 (Sawala et al., *Nature Astronomy*) estime qu'on a à peu près une chance sur deux pour chacun.
+- **Sortir de la galaxie.** L'onglet « Groupe local » montre nos voisines à leur vraie place et à l'échelle : Andromède à 2,5 millions d'années-lumière, la galaxie du Triangle, les deux Nuages de Magellan, et les halos de matière noire. On avance jusqu'à 10 milliards d'années dans le futur. Le bouton « Scénario » bascule entre deux avenirs. Dans **Collision**, Andromède passe à 20 000 parsecs de la Voie lactée vers 4,9 milliards d'années, repart, revient, et les deux fusionnent en une grande galaxie elliptique vers 7 milliards d'années. Au premier passage, 14 000 étoiles simulées montrent ce que la marée arrache : des anneaux dans Andromède, des bras étirés et des panaches d'étoiles autour de la Voie lactée (bouton « Étoiles »). Dans **Frôlement**, elle passe à environ 570 000 années-lumière et repart. Une étude de 2025 (Sawala et al., *Nature Astronomy*) estime qu'on a à peu près une chance sur deux pour chacun.
 - **Plein écran.** Un petit bouton rond, en bas à droite, masque le pupitre (touche `H` au clavier) pour ne garder que le ciel.
 - **Monter à bord.** Avec la « Caméra embarquée », on accompagne le Soleil pendant son tour de galaxie : les planètes au premier plan, le cœur de la Voie lactée en fond, et la caméra qui tourne avec la trajectoire.
 
@@ -56,10 +56,11 @@ Pour que tout tienne à l'écran, il a fallu tricher sur certaines échelles. Vo
 | Orientation du plan galactique (matrice officielle équatorial → galactique) | Étoiles de la galaxie tirées de l'illustration de R. Hurt, pas d'un relevé |
 | Groupe local : positions, distances et vitesses mesurées d'Andromède, M33 et des Nuages de Magellan ; inclinaison des disques d'Andromède et de M33 | Andromède et M33 dessinées avec l'image de la Voie lactée, teintée et redimensionnée |
 | Gravité entre les cinq galaxies et freinage dans les halos de matière noire (friction dynamique de Chandrasekhar), calculés en direct | Les deux scénarios sont des choix, pris dans les marges d'erreur publiées : ce ne sont pas des prédictions |
-| Échelle réelle des galaxies et des distances dans le Groupe local | Galaxies rigides : pas de traînées d'étoiles arrachées pendant les passages |
+| Échelle réelle des galaxies et des distances dans le Groupe local | Étoiles-témoins sans gravité propre (méthode de Toomre & Toomre, 1972) : la forme générale des anneaux et des queues est réaliste, pas leur détail |
+| Sens de rotation d'Andromède (sa moitié nord-est s'éloigne de nous) et côté proche (nord-ouest) | Galaxies réduites à un cœur dense et un halo : pas de bulbe ni de barre distincts |
 
 **Les deux scénarios du Groupe local.** Tout dépend de la vitesse de côté d'Andromède, mal connue.
-- **Collision** reprend la mesure de Hubble (17 km/s, van der Marel et al. 2012), avec Andromède à 1,5 × 10¹² masses solaires et le Grand Nuage à 1 × 10¹¹.
+- **Collision** prend 34 km/s, le haut de la marge de Hubble (17 ± 17 km/s, van der Marel et al. 2012), ce qui donne un premier passage à environ 20 kpc comme dans les études classiques, avec Andromède à 1,5 × 10¹² masses solaires et le Grand Nuage à 1 × 10¹¹.
 - **Frôlement** prend 80 km/s, dans la fourchette de Gaia (57 +35/−31 km/s, van der Marel et al. 2019), avec Andromède à 1 × 10¹² et un Grand Nuage plus lourd, à 1,8 × 10¹¹ (mesures par les courants d'étoiles : 1,4 à 1,9 × 10¹¹).
 
 Données de départ : distance d'Andromède 770 kpc, vitesse d'approche 110 km/s, vitesses 3D d'Andromède et M33 d'après Gaia DR3 (Wu et al. 2025), Nuages de Magellan d'après Kallivayalil et al. 2013, Voie lactée à 1 × 10¹² masses solaires.
@@ -127,7 +128,7 @@ L'état tient dans l'ancre de l'adresse, par exemple :
 
 ## Idées pour la suite
 
-- Queues de marée dans la collision Voie lactée–Andromède (quelques milliers d'étoiles simulées par galaxie)
+- Étoiles-témoins pour M33 et les Nuages de Magellan
 - Diffusion atmosphérique physique (ciel bleu, couchers de soleil)
 - Éphémérides JPL pour les dates très anciennes
 - Version intégrable en une ligne (`<iframe>` ou composant web)
